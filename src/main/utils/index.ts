@@ -1,7 +1,7 @@
 import { encodePath, isUrl, throttle } from '@common/utils'
 import { isMac } from '@common/utils/node'
 import migrateSetting from '@common/utils/migrateSetting'
-import type { JsonValue } from '@root/infrastructure/sqlite'
+import { redactSensitiveSettings, type JsonValue } from '@root/infrastructure/sqlite'
 import { getSettingsStore } from './v3db'
 import getStore from '@main/utils/store'
 import { STORE_NAMES, URL_SCHEME_RXP } from '@common/constants'
@@ -133,7 +133,8 @@ export const updateSetting = (setting?: Partial<FMD.AppSetting>, isInit: boolean
       store.set(result.updatedSetting as unknown as Record<string, JsonValue>)
     } else {
       // v3 不可用时保持旧 JSON 写入，作为回滚与降级路径。
-      getStore(STORE_NAMES.APP_SETTINGS).override({ version: result.setting.version, setting: result.setting })
+      const jsonSetting = redactSensitiveSettings(result.setting as unknown as Record<string, JsonValue>)
+      getStore(STORE_NAMES.APP_SETTINGS).override({ version: result.setting.version, setting: jsonSetting })
     }
   }
   return result

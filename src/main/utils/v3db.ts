@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
+import { safeStorage } from 'electron'
 import {
   createKysely,
   exportDatabaseFile,
@@ -19,6 +20,16 @@ import {
 } from '@root/infrastructure/sqlite'
 
 const IMPORT_MARKER = '__meta.v3ImportedAt'
+const secretCodec = {
+  encrypt(value: string): string {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('System secure storage is unavailable')
+    return safeStorage.encryptString(value).toString('base64')
+  },
+  decrypt(value: string): string {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('System secure storage is unavailable')
+    return safeStorage.decryptString(Buffer.from(value, 'base64'))
+  },
+}
 
 let opened: OpenedSqliteDatabase | null = null
 let kysely: SqliteKysely | null = null
@@ -58,7 +69,6 @@ const backupDatabase = (filePath: string): string => {
 
 export const initV3Database = async(dataPath: string): Promise<void> => {
   if (initialized) return
-  initialized = true
 
   databasePath = path.join(dataPath, 'free-musicdock.db')
   const settingsPath = path.join(dataPath, 'config_v2.json')
@@ -79,9 +89,12 @@ export const initV3Database = async(dataPath: string): Promise<void> => {
     throw err
   }
   kysely = createKysely(opened.db)
-  settingsStore = new SqliteSettingsStore(kysely)
+  settingsStore = new SqliteSettingsStore(kysely, { secretCodec })
 
-  if (!needsImport) return
+  if (!needsImport) {
+    initialized = true
+    return
+  }
 
   try {
     const snapshot = readLegacySnapshot(databasePath)
@@ -105,6 +118,7 @@ export const initV3Database = async(dataPath: string): Promise<void> => {
     settingsStore = null
     throw err
   }
+  initialized = true
 }
 
 export const isV3DatabaseReady = (): boolean => settingsStore != null

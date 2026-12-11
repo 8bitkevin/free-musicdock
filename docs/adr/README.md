@@ -17,7 +17,15 @@
 | [0013](./0013-provider-contract-registry.md) | 统一音源 Provider 契约与注册表 | Accepted |
 | [0014](./0014-cancelled-error-code.md) | 错误码新增 CANCELLED | Accepted |
 | [0015](./0015-open-api-v1-prefix.md) | 开放 API 增加 /v1 前缀别名 | Accepted |
-| [0016](./0016-webdav-hlc-lww-sync.md) | WebDAV 同步采用 HLC/LWW 与设备文件 | Accepted |
+| [0016](./0016-webdav-hlc-lww-sync.md) | WebDAV 同步采用 HLC/LWW 与设备文件 | Superseded by ADR-0018 |
+| [0017](./0017-desktop-lyric-isolated-preload.md) | 桌面歌词使用隔离的窄 preload | Accepted |
+| [0018](./0018-webdav-snapshot-ops.md) | WebDAV 设备文件保存完整状态操作 | Accepted |
+| [0019](./0019-release-signing-and-checksums.md) | 正式发布强制签名、公证与 SHA-256 校验 | Accepted |
+| [0020](./0020-local-api-main-broker.md) | 本地取流服务由 Main 代理并实行实例授权 | Accepted |
+| [0021](./0021-sensitive-settings-safe-storage.md) | 敏感设置使用系统安全存储加密 | Accepted |
+| [0022](./0022-atomic-sqlite-migrations.md) | SQLite 启动迁移整体原子化 | Accepted |
+| [0023](./0023-renderer-fs-path-allowlist.md) | 渲染层文件能力限制在白名单路径 | Accepted |
+| [0024](./0024-self-hosted-stream-providers.md) | 取流服务改为自有实现并移除 AGPL 依赖 | Accepted |
 
 ## 新增 ADR
 

@@ -24,6 +24,12 @@ import { addDislikeInfo } from '@renderer/core/dislikeList'
 // import { checkMusicFileAvailable } from '@renderer/utils/music'
 
 let gettingUrlId = ''
+let gettingUrlController: AbortController | null = null
+const cancelGettingUrlRequest = () => {
+  if (!gettingUrlController) return
+  gettingUrlController.abort()
+  gettingUrlController = null
+}
 const createGettingUrlId = (musicInfo: FMD.Music.MusicInfo | FMD.Download.ListItem) => {
   const tInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo.meta.toggleMusicInfo : musicInfo.meta.toggleMusicInfo
   return `${musicInfo.id}_${tInfo?.id ?? ''}`
@@ -65,13 +71,13 @@ const diffCurrentMusicInfo = (curMusicInfo: FMD.Music.MusicInfo | FMD.Download.L
 }
 
 let cancelDelayRetry: (() => void) | null = null
-const delayRetry = async(musicInfo: FMD.Music.MusicInfo | FMD.Download.ListItem, isRefresh = false): Promise<string | null> => {
+const delayRetry = async(musicInfo: FMD.Music.MusicInfo | FMD.Download.ListItem, isRefresh = false, signal?: AbortSignal): Promise<string | null> => {
   // if (cancelDelayRetry) cancelDelayRetry()
   return new Promise<string | null>((resolve, reject) => {
     const time = getRandom(2, 6)
     setAllStatus(window.i18n.t('player__getting_url_delay_retry', { time }))
     const tiemout = setTimeout(() => {
-      getMusicPlayUrl(musicInfo, isRefresh, true).then((result) => {
+      getMusicPlayUrl(musicInfo, isRefresh, true, undefined, signal).then((result) => {
         cancelDelayRetry = null
         resolve(result)
       }).catch(async(err) => {
@@ -86,7 +92,7 @@ const delayRetry = async(musicInfo: FMD.Music.MusicInfo | FMD.Download.ListItem,
     }
   })
 }
-const getMusicPlayUrl = async(musicInfo: FMD.Music.MusicInfo | FMD.Download.ListItem, isRefresh = false, isRetryed = false, quality?: FMD.Quality): Promise<string | null> => {
+const getMusicPlayUrl = async(musicInfo: FMD.Music.MusicInfo | FMD.Download.ListItem, isRefresh = false, isRetryed = false, quality?: FMD.Quality, signal?: AbortSignal): Promise<string | null> => {
   // this.musicInfo.url = await getMusicPlayUrl(targetSong, type)
   setAllStatus(window.i18n.t('player__getting_url'))
   if (appSetting['player.autoSkipOnError']) addLoadTimeout()
@@ -99,11 +105,13 @@ const getMusicPlayUrl = async(musicInfo: FMD.Music.MusicInfo | FMD.Download.List
     isRefresh,
     quality,
     allowToggleSource: false,
+    signal,
   }) : Promise.reject(new Error('not found'))).catch(async() => {
     return getMusicUrl({
       musicInfo,
       isRefresh,
       quality,
+      signal,
       onToggleSource(mInfo) {
         if (diffCurrentMusicInfo(musicInfo)) return
         setAllStatus(window.i18n.t('toggle_source_try'))
@@ -120,9 +128,9 @@ const getMusicPlayUrl = async(musicInfo: FMD.Music.MusicInfo | FMD.Download.List
       diffCurrentMusicInfo(musicInfo) ||
       err.message == requestMsg.cancelRequest) return null
 
-    if (err.message == requestMsg.tooManyRequests) return delayRetry(musicInfo, isRefresh)
+    if (err.message == requestMsg.tooManyRequests) return delayRetry(musicInfo, isRefresh, signal)
 
-    if (!isRetryed) return getMusicPlayUrl(musicInfo, isRefresh, true)
+    if (!isRetryed) return getMusicPlayUrl(musicInfo, isRefresh, true, undefined, signal)
 
     throw err
   })
@@ -132,8 +140,11 @@ export const setMusicUrl = (musicInfo: FMD.Music.MusicInfo | FMD.Download.ListIt
   // if (appSetting['player.autoSkipOnError']) addLoadTimeout()
   if (!diffCurrentMusicInfo(musicInfo)) return
   if (cancelDelayRetry) cancelDelayRetry()
+  cancelGettingUrlRequest()
+  const controller = new AbortController()
+  gettingUrlController = controller
   gettingUrlId = createGettingUrlId(musicInfo)
-  void getMusicPlayUrl(musicInfo, isRefresh, false, quality).then((url) => {
+  void getMusicPlayUrl(musicInfo, isRefresh, false, quality, controller.signal).then((url) => {
     if (!url) return
     setResource(url)
   }).catch((err) => {
@@ -141,6 +152,7 @@ export const setMusicUrl = (musicInfo: FMD.Music.MusicInfo | FMD.Download.ListIt
     window.app_event.error()
     if (appSetting['player.autoSkipOnError']) addDelayNextTimeout()
   }).finally(() => {
+    if (gettingUrlController === controller) gettingUrlController = null
     if (musicInfo === playMusicInfo.musicInfo) {
       gettingUrlId = ''
       clearLoadTimeout()
@@ -632,6 +644,7 @@ export const pause = () => {
  * 停止播放
  */
 export const stop = () => {
+  cancelGettingUrlRequest()
   setStop()
   setTimeout(() => {
     window.app_event.stop()

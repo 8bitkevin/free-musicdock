@@ -22,16 +22,8 @@ jobs:
       - name: Check out git repository
         uses: actions/checkout@v6
 
-      - name: Install Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup Node Env
+        uses: ./.github/actions/setup
 
       - name: Eslint check
         run: pnpm lint
@@ -56,16 +48,8 @@ jobs:
       - name: Check out git repository
         uses: actions/checkout@v6
 
-      - name: Install Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup Node Env
+        uses: ./.github/actions/setup
 
       - name: Install Electron system dependencies
         run: |

@@ -151,13 +151,28 @@ test.describe('WebDAV sync', () => {
       await syncNow(first.page)
       await expect.poll(() => new Set([...dav.files.keys()].filter(path => path.includes('/devices/'))).size, { timeout: 20_000 }).toBe(1)
 
-      // 新设备首次启用时先拉取远端，避免用本地默认值覆盖已有设置。
+      // 对端尚未拉取时再次上传其他实体，较早的 fontSize 仍必须保留。
+      await first.page.evaluate(() => {
+        const fmdData = (window as unknown as {
+          fmdData: { updateSetting: (setting: Record<string, unknown>) => void }
+        }).fmdData
+        fmdData.updateSetting({ 'common.langId': 'zh-cn' })
+      })
+      await first.page.waitForTimeout(1_000)
+      await syncNow(first.page)
+
+      // 新设备首次启用时先拉取远端完整状态，避免用本地默认值覆盖已有设置。
       await configure(second.page, dav.url)
       await expect.poll(async() => {
         return await second.page.evaluate(() => {
           return (window as unknown as { fmdData: { appSetting: Record<string, unknown> } }).fmdData.appSetting['common.fontSize']
         })
       }, { timeout: 15_000 }).toBe(18)
+      await expect.poll(async() => {
+        return await second.page.evaluate(() => {
+          return (window as unknown as { fmdData: { appSetting: Record<string, unknown> } }).fmdData.appSetting['common.langId']
+        })
+      }, { timeout: 15_000 }).toBe('zh-cn')
 
       await first.page.evaluate(() => {
         const fmdData = (window as unknown as {

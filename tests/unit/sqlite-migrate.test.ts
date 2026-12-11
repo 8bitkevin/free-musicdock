@@ -120,6 +120,38 @@ describe('sqlite migrate runner', () => {
     expect(tableNames(database.db)).not.toContain('broken')
   })
 
+  it('后续迁移失败会回滚本次已执行的全部迁移', () => {
+    const database = openSqliteDatabase({ filePath: databasePath })
+    opened = database
+    const migrations: SqliteMigration[] = [
+      {
+        version: SCHEMA_VERSION + 1,
+        name: '010_first_pending',
+        up: db => { db.exec('CREATE TABLE first_pending (id TEXT)') },
+      },
+      {
+        version: SCHEMA_VERSION + 2,
+        name: '011_broken_pending',
+        up: db => {
+          db.exec('CREATE TABLE second_pending (id TEXT)')
+          throw new Error('later migration failed')
+        },
+      },
+    ]
+
+    expect(() => runMigrations(database.db, { migrations })).toThrow('Migration 011_broken_pending failed')
+    expect(getUserVersion(database.db)).toBe(SCHEMA_VERSION)
+    expect(tableNames(database.db)).not.toContain('first_pending')
+    expect(tableNames(database.db)).not.toContain('second_pending')
+  })
+
+  it('没有待迁移版本时仍校验结构完整性', () => {
+    const database = openSqliteDatabase({ filePath: databasePath })
+    opened = database
+    database.db.exec('DROP TABLE sync_conflict')
+    expect(() => runMigrations(database.db)).toThrow('Schema incomplete: sync_conflict')
+  })
+
   it('备份可用于恢复', () => {
     const database = openSqliteDatabase({ filePath: databasePath, autoInit: false })
     opened = database

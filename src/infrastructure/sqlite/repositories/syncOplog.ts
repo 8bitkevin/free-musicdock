@@ -58,11 +58,11 @@ export class SyncOplogRepository {
       .execute()
   }
 
-  async prune(deviceId: string, maxSeq: number): Promise<number> {
-    if (maxSeq <= 0) return 0
+  async remove(deviceId: string, seqs: number[]): Promise<number> {
+    if (!seqs.length) return 0
     const result = await this.db.deleteFrom('sync_oplog')
       .where('device_id', '=', deviceId)
-      .where('seq', '<=', maxSeq)
+      .where('seq', 'in', seqs)
       .executeTakeFirst()
     return Number(result.numDeletedRows)
   }

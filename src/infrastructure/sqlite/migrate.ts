@@ -214,31 +214,29 @@ export const runMigrations = (
   }
 
   const pending = migrations.filter(migration => migration.version > fromVersion)
-  if (!pending.length) {
-    return { fromVersion, toVersion: fromVersion, applied: [], backupPath: null }
-  }
-
-  const backupPath = options.filePath ? createBackup(db, options.filePath) : null
+  const backupPath = pending.length && options.filePath ? createBackup(db, options.filePath) : null
   const applied: number[] = []
+  let currentMigrationName = ''
 
-  for (const migration of pending) {
-    try {
-      db.transaction(() => {
+  try {
+    db.transaction(() => {
+      for (const migration of pending) {
+        currentMigrationName = migration.name
         migration.up(db)
         db.exec(`PRAGMA user_version = ${migration.version}`)
-      })()
-      applied.push(migration.version)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      throw new Error(`Migration ${migration.name} failed: ${message}`)
-    }
+        applied.push(migration.version)
+      }
+
+      const integrity = checkIntegrity(db)
+      if (integrity !== 'ok') throw new Error(`Integrity check failed: ${integrity}`)
+      const schema = checkSchema(db)
+      if (!schema.ok) throw new Error(`Schema incomplete: ${schema.missing.join(', ')}`)
+    })()
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (currentMigrationName) throw new Error(`Migration ${currentMigrationName} failed: ${message}`)
+    throw err
   }
-
-  const integrity = checkIntegrity(db)
-  if (integrity !== 'ok') throw new Error(`Integrity check failed: ${integrity}`)
-
-  const schema = checkSchema(db)
-  if (!schema.ok) throw new Error(`Schema incomplete: ${schema.missing.join(', ')}`)
 
   return {
     fromVersion,

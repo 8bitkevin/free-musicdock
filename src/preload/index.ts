@@ -36,6 +36,11 @@ import {
 } from '@shared/fs'
 import type { FmdIpcApi } from '@shared/ipcBridge'
 import {
+  LOCAL_API_ABORT_CHANNEL,
+  LOCAL_API_REQUEST_CHANNEL,
+  type FmdLocalApi,
+} from '@shared/localApi'
+import {
   HTTP_ABORT_CHANNEL,
   HTTP_REQUEST_CHANNEL,
   type FmdHttpApi,
@@ -251,6 +256,25 @@ const httpApi: FmdHttpApi = {
   },
 }
 
+const localApi: FmdLocalApi = {
+  localApi: {
+    request(options) {
+      const requestId = createRequestId()
+      const promise = ipcRenderer.invoke(LOCAL_API_REQUEST_CHANNEL, {
+        ...options,
+        requestId,
+      }) as Promise<FmdHttpResult>
+      return {
+        requestId,
+        promise,
+        abort() {
+          ipcRenderer.send(LOCAL_API_ABORT_CHANNEL, requestId)
+        },
+      }
+    },
+  },
+}
+
 const ipcApi: FmdIpcApi = {
   ipc: {
     send(channel, params) {
@@ -299,8 +323,9 @@ const envApi: FmdEnvApi = {
   },
 }
 
-const api: FmdHttpApi & FmdCodecApi & FmdFsApi & FmdLibraryApi & FmdDownloadApi & FmdEnvApi & FmdIpcApi & FmdDesktopApi = {
+const api: FmdHttpApi & FmdCodecApi & FmdFsApi & FmdLibraryApi & FmdDownloadApi & FmdEnvApi & FmdIpcApi & FmdDesktopApi & FmdLocalApi = {
   ...httpApi,
+  ...localApi,
   ...codecApi,
   ...fsApi,
   ...libraryApi,

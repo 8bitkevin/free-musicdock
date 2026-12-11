@@ -11,6 +11,8 @@ declare global {
     setTheme: (colors: Record<string, string>) => void
     setLang: (lang?: string) => void
     setLyricColor: (colors: Record<string, string>) => void
+    dom_style_theme: HTMLStyleElement
+    dom_style_lyric: HTMLStyleElement
     os: 'windows' | 'mac'
   }
 

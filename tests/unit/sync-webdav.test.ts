@@ -11,6 +11,10 @@ describe('WebDAV 配置校验', () => {
   it('只接受 http(s) 地址', () => {
     expect(isWebDavUrlValid('https://dav.example.com/root')).toBe(true)
     expect(isWebDavUrlValid('http://127.0.0.1:8080/dav')).toBe(true)
+    expect(isWebDavUrlValid('http://localhost:8080/dav')).toBe(true)
+    expect(isWebDavUrlValid('http://[::1]:8080/dav')).toBe(true)
+    expect(isWebDavUrlValid('http://dav.example.com/root')).toBe(false)
+    expect(isWebDavUrlValid('http://192.168.1.10/dav')).toBe(false)
     expect(isWebDavUrlValid('ftp://dav.example.com')).toBe(false)
     expect(isWebDavUrlValid('not-a-url')).toBe(false)
     expect(isWebDavUrlValid('javascript:alert(1)')).toBe(false)

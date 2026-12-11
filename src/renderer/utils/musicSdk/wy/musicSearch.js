@@ -3,13 +3,15 @@
 import { sizeFormate, formatPlayTime } from '../../index'
 // import musicDetailApi from './musicDetail'
 import { eapiRequest } from './utils/index'
+import { bindAbort } from '../abort'
+import { requestMsg } from '../../message'
 
 export default {
   limit: 30,
   total: 0,
   page: 0,
   allPage: 1,
-  musicSearch(str, page, limit) {
+  musicSearch(str, page, limit, signal) {
     const searchRequest = eapiRequest('/api/cloudsearch/pc', {
       s: str,
       type: 1, // 1: 单曲, 10: 专辑, 100: 歌手, 1000: 歌单, 1002: 用户, 1004: MV, 1006: 歌词, 1009: 电台, 1014: 视频
@@ -17,7 +19,7 @@ export default {
       total: page == 1,
       offset: limit * (page - 1),
     })
-    return searchRequest.promise.then(({ body }) => body)
+    return bindAbort(searchRequest, signal).then(({ body }) => body)
   },
   getSinger(singers) {
     let arr = []
@@ -82,18 +84,19 @@ export default {
       }
     })
   },
-  search(str, page = 1, limit, retryNum = 0) {
+  search(str, page = 1, limit, retryNum = 0, signal) {
+    if (signal?.aborted) return Promise.reject(new Error(requestMsg.cancelRequest))
     if (++retryNum > 3) return Promise.reject(new Error('try max num'))
     if (limit == null) limit = this.limit
-    return this.musicSearch(str, page, limit).then(result => {
+    return this.musicSearch(str, page, limit, signal).then(result => {
       // console.log(result)
-      if (!result || result.code !== 200) return this.search(str, page, limit, retryNum)
+      if (!result || result.code !== 200) return this.search(str, page, limit, retryNum, signal)
       const data = result.result
-      if (!data) return this.search(str, page, limit, retryNum)
+      if (!data) return this.search(str, page, limit, retryNum, signal)
       let list = this.handleResult(data.songs || [])
       // console.log(list)
 
-      if (list == null) return this.search(str, page, limit, retryNum)
+      if (list == null) return this.search(str, page, limit, retryNum, signal)
 
       this.total = data.songCount || 0
       this.page = page

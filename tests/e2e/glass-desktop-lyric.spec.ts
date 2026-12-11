@@ -28,6 +28,27 @@ test('桌面歌词使用单层玻璃、可访问控件并保留锁定行为', as
     if (!lyricPage) throw new Error('desktop lyric window not found')
     await lyricPage.waitForLoadState('domcontentloaded')
 
+    // 通过渲染侧能力与专用桥验证隔离效果。
+    await expect(lyricPage.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', /script-src 'self'/)
+    await expect(lyricPage.locator('script:not([src])')).toHaveCount(0)
+    expect(await lyricPage.evaluate(() => ({
+      processType: typeof process,
+      requireType: typeof require,
+      bridgeKeys: Object.keys(window.fmd),
+    }))).toEqual({
+      processType: 'undefined',
+      requireType: 'undefined',
+      bridgeKeys: ['ipc'],
+    })
+    expect(await lyricPage.evaluate(() => {
+      try {
+        window.fmd.ipc.send('winMain_close')
+        return false
+      } catch {
+        return true
+      }
+    })).toBe(true)
+
     const main = lyricPage.locator('#main')
     await expect(main).toBeVisible()
     await expect(main).toHaveCSS('border-radius', '24px')

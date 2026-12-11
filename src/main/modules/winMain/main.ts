@@ -6,6 +6,7 @@ import { getProxy, openDevTools as handleOpenDevTools } from '@main/utils'
 import { mainSend } from '@common/mainIpc'
 import { sendFocus, sendTaskbarButtonClick } from './rendererEvent'
 import { encodePath } from '@common/utils/electron'
+import { authorizePath, authorizePaths } from '@main/modules/fs/policy'
 
 let browserWindow: Electron.BrowserWindow | null = null
 
@@ -202,7 +203,9 @@ export const sendEvent = <T = unknown>(name: string, params?: T) => {
 
 export const showSelectDialog = async(options: Electron.OpenDialogOptions) => {
   if (!browserWindow) throw new Error('main window is undefined')
-  return dialog.showOpenDialog(browserWindow, options)
+  const result = await dialog.showOpenDialog(browserWindow, options)
+  if (!result.canceled) authorizePaths(result.filePaths)
+  return result
 }
 export const showDialog = ({ type, message, detail }: Electron.MessageBoxSyncOptions) => {
   if (!browserWindow) return
@@ -214,7 +217,9 @@ export const showDialog = ({ type, message, detail }: Electron.MessageBoxSyncOpt
 }
 export const showSaveDialog = async(options: Electron.SaveDialogOptions) => {
   if (!browserWindow) throw new Error('main window is undefined')
-  return dialog.showSaveDialog(browserWindow, options)
+  const result = await dialog.showSaveDialog(browserWindow, options)
+  if (!result.canceled) authorizePath(result.filePath)
+  return result
 }
 export const minimize = () => {
   if (!browserWindow) return

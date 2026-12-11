@@ -1,6 +1,8 @@
 import { httpFetch } from '../../request'
 import { decodeName, formatPlayTime, sizeFormate } from '../../index'
 import { formatSingerName } from '../utils'
+import { bindAbort } from '../abort'
+import { requestMsg } from '../../message'
 
 
 export default {
@@ -8,9 +10,9 @@ export default {
   total: 0,
   page: 0,
   allPage: 1,
-  musicSearch(str, page, limit) {
+  musicSearch(str, page, limit, signal) {
     const searchRequest = httpFetch(`http://songsearch.kugou.com/song_search_v2?platform=AndroidFilter&iscorrection=1&keyword=${encodeURIComponent(str)}&hifiquality=0&pagesize=${limit}&PrivilegeFilter=0&page=${page}`)
-    return searchRequest.promise.then(({ body }) => body)
+    return bindAbort(searchRequest, signal).then(({ body }) => body)
   },
   filterData(rawData) {
     const types = []
@@ -83,15 +85,16 @@ export default {
     })
     return list
   },
-  search(str, page = 1, limit, retryNum = 0) {
+  search(str, page = 1, limit, retryNum = 0, signal) {
+    if (signal?.aborted) return Promise.reject(new Error(requestMsg.cancelRequest))
     if (++retryNum > 3) return Promise.reject(new Error('try max num'))
     if (limit == null) limit = this.limit
     // http://newlyric.kuwo.cn/newlyric.lrc?62355680
-    return this.musicSearch(str, page, limit).then(result => {
-      if (!result || result.error_code !== 0) return this.search(str, page, limit, retryNum)
+    return this.musicSearch(str, page, limit, signal).then(result => {
+      if (!result || result.error_code !== 0) return this.search(str, page, limit, retryNum, signal)
       let list = this.handleResult(result.data.lists)
 
-      if (list == null) return this.search(str, page, limit, retryNum)
+      if (list == null) return this.search(str, page, limit, retryNum, signal)
 
       this.total = result.data.total
       this.page = page

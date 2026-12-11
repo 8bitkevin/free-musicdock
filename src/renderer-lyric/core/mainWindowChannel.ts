@@ -1,10 +1,9 @@
-import { onProvideMainWindowChannel } from '@lyric/utils/ipc'
 import { onBeforeUnmount } from '@common/utils/vueTools'
 import { setMusicInfo, setIsPlay } from '../store/action'
 import { pause, play, setLyric, setLyricOffset, setPlaybackRate, stop } from './lyric'
 import { lyrics } from '@lyric/store/lyric'
 
-let mainWindowPort: Electron.IpcRendererEvent['ports'][0] | null = null
+let mainWindowPort: MessagePort | null = null
 export const sendDesktopLyricInfo = (info: FMD.DesktopLyric.WinMainActions) => {
   if (mainWindowPort == null) return
   mainWindowPort.postMessage({ action: info })
@@ -27,9 +26,7 @@ const handleDesktopLyricMessage = (event: FMD.DesktopLyric.LyricActions) => {
       lyrics.fmdlyric = event.data.fmdlrc
       setLyric()
       if (event.data.isPlay) {
-        setImmediate(() => {
-          getStatus()
-        })
+        setTimeout(getStatus, 0)
       }
       break
     case 'set_lyric':
@@ -71,21 +68,17 @@ const handleDesktopLyricMessage = (event: FMD.DesktopLyric.LyricActions) => {
 }
 
 export const init = () => {
-  onProvideMainWindowChannel(({ event }) => {
+  window.addEventListener('message', (event) => {
+    if (event.source !== window) return
+    if (!(event.data as { __fmdDesktopLyricPort?: boolean } | null)?.__fmdDesktopLyricPort) return
     const [port] = event.ports
     mainWindowPort = port ?? null
     if (port == null) return
 
-    // ... register a handler to receive results ...
     port.onmessage = ({ data }) => {
       handleDesktopLyricMessage(data)
-      // console.log('received result:', data)
     }
-    // ... and start sending it work!
-
-    port.onmessageerror = (event) => {
-    }
-
+    port.start()
     getInfo()
   })
 }

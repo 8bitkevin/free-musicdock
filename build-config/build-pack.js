@@ -3,6 +3,7 @@
 const builder = require('electron-builder')
 const beforePack = require('./build-before-pack')
 const afterPack = require('./build-after-pack')
+const { assertReleaseSigning } = require('./check-release-signing')
 
 /**
 * @type {import('electron-builder').Configuration}
@@ -62,6 +63,9 @@ const winOptions = {
   win: {
     icon: './resources/icons/icon.ico',
     legalTrademarks: '8bitkevin',
+    signtoolOptions: {
+      signingHashAlgorithms: ['sha256'],
+    },
     // artifactName: '${productName}-v${version}-${env.ARCH}-${env.TARGET}.${ext}',
   },
   nsis: {
@@ -81,6 +85,10 @@ const macOptions = {
   mac: {
     icon: './resources/icons/icon.icns',
     category: 'public.app-category.music',
+    hardenedRuntime: true,
+    entitlements: './resources/entitlements.mac.plist',
+    entitlementsInherit: './resources/entitlements.mac.inherit.plist',
+    notarize: true,
     // artifactName: '${productName}-${version}.${ext}',
     extendInfo: {
       NSLocalNetworkUsageDescription: '此应用需要访问本地网络，以连接局域网中的设备和服务。',
@@ -198,7 +206,7 @@ const build = async(target, arch, packageType, publishType) => {
     ia32: arch == 'x86' || arch == 'x86_64',
     arm64: arch == 'arm64',
     armv7l: arch == 'armv7l',
-    config: { ...options, ...targetInfo.options },
+    config: { ...options, ...targetInfo.options, forceCodeSigning: publishType === 'always' },
   })
   // .then((result) => {
   //   console.log(JSON.stringify(result))
@@ -220,4 +228,5 @@ if (params.target != 'dir' && params.arch == null) throw new Error('Missing arch
 if (params.target != 'dir' && params.type == null) throw new Error('Missing type')
 
 console.log(params.target, params.arch, params.type, params.publish ?? '')
+if (params.publish === 'always') assertReleaseSigning(params.target)
 build(params.target, params.arch, params.type, params.publish)

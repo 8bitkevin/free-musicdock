@@ -2,6 +2,8 @@
 
 import { httpFetch } from '../../request'
 import { formatPlayTime } from '../../index'
+import { bindAbort } from '../abort'
+import { requestMsg } from '../../message'
 // import { debug } from '../../utils/env'
 // import { formatSinger } from './util'
 
@@ -10,9 +12,9 @@ export default {
   total: 0,
   page: 0,
   allPage: 1,
-  musicSearch(str, page, limit) {
+  musicSearch(str, page, limit, signal) {
     const searchRequest = httpFetch(`http://tingapi.ting.baidu.com/v1/restserver/ting?from=android&version=5.6.5.6&method=baidu.ting.search.merge&format=json&query=${encodeURIComponent(str)}&page_no=${page}&page_size=${limit}&type=0&data_source=0&use_cluster=1`)
-    return searchRequest.promise.then(({ body }) => body)
+    return bindAbort(searchRequest, signal).then(({ body }) => body)
   },
   handleResult(rawData) {
     let ids = new Set()
@@ -62,15 +64,16 @@ export default {
     })
     return list
   },
-  search(str, page = 1, limit, retryNum = 0) {
+  search(str, page = 1, limit, retryNum = 0, signal) {
+    if (signal?.aborted) return Promise.reject(new Error(requestMsg.cancelRequest))
     if (++retryNum > 3) return Promise.reject(new Error('try max num'))
     if (limit == null) limit = this.limit
 
-    return this.musicSearch(str, page, limit).then(result => {
-      if (!result || result.error_code !== 22000) return this.search(str, page, limit, retryNum)
+    return this.musicSearch(str, page, limit, signal).then(result => {
+      if (!result || result.error_code !== 22000) return this.search(str, page, limit, retryNum, signal)
       let list = this.handleResult(result.result.song_info.song_list)
 
-      if (list == null) return this.search(str, page, limit, retryNum)
+      if (list == null) return this.search(str, page, limit, retryNum, signal)
 
       this.total = result.result.song_info.total
       this.page = page

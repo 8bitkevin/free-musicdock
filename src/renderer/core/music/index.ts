@@ -25,19 +25,21 @@ export const getMusicUrl = async({
   isRefresh = false,
   onToggleSource,
   allowToggleSource,
+  signal,
 }: {
   musicInfo: FMD.Music.MusicInfo | FMD.Download.ListItem
   isRefresh?: boolean
   quality?: FMD.Quality
   onToggleSource?: (musicInfo?: FMD.Music.MusicInfoOnline) => void
   allowToggleSource?: boolean
+  signal?: AbortSignal
 }): Promise<string> => {
   if ('progress' in musicInfo) {
-    return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource })
+    return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, signal })
   } else if (musicInfo.source == 'local') {
-    return getLocalMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource })
+    return getLocalMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, signal })
   } else {
-    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, allowToggleSource })
+    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, allowToggleSource, signal })
   }
 }
 

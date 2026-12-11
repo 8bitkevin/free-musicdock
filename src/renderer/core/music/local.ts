@@ -1,6 +1,7 @@
 import { encodePath } from '@common/utils/common'
 import { updateListMusics } from '@renderer/store/list/action'
 import { saveLyric, saveMusicUrl } from '@renderer/utils/ipc'
+import { requestMsg } from '@renderer/utils/message'
 import { getLocalFilePath } from './fileCheck'
 
 import {
@@ -16,9 +17,10 @@ import {
 } from './utils'
 
 
-const getOtherSourceByLocal = async<T>(musicInfo: FMD.Music.MusicInfoLocal, handler: (infos: FMD.Music.MusicInfoOnline[]) => Promise<T>) => {
+const getOtherSourceByLocal = async<T>(musicInfo: FMD.Music.MusicInfoLocal, handler: (infos: FMD.Music.MusicInfoOnline[]) => Promise<T>, signal?: AbortSignal) => {
   let result: FMD.Music.MusicInfoOnline[] = []
   result = await getOtherSource(musicInfo)
+  if (signal?.aborted) throw new Error(requestMsg.cancelRequest)
   if (result.length) try { return await handler(result) } catch {}
   if (musicInfo.name.includes('-')) {
     const [name = '', singer = ''] = musicInfo.name.split('-').map(val => val.trim())
@@ -27,12 +29,14 @@ const getOtherSourceByLocal = async<T>(musicInfo: FMD.Music.MusicInfoLocal, hand
       name,
       singer,
     }, true)
+    if (signal?.aborted) throw new Error(requestMsg.cancelRequest)
     if (result.length) try { return await handler(result) } catch {}
     result = await getOtherSource({
       ...musicInfo,
       name: singer,
       singer: name,
     }, true)
+    if (signal?.aborted) throw new Error(requestMsg.cancelRequest)
     if (result.length) try { return await handler(result) } catch {}
   }
   let fileName = musicInfo.meta.filePath.split(/\/|\\/).at(-1)
@@ -66,36 +70,40 @@ const getOtherSourceByLocal = async<T>(musicInfo: FMD.Music.MusicInfoLocal, hand
   throw new Error('source not found')
 }
 
-export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {} }: {
+export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {}, signal }: {
   musicInfo: FMD.Music.MusicInfoLocal
   isRefresh: boolean
   allowToggleSource?: boolean
   onToggleSource?: (musicInfo?: FMD.Music.MusicInfoOnline) => void
+  signal?: AbortSignal
 }): Promise<string> => {
   if (!isRefresh) {
     const path = await getLocalFilePath(musicInfo)
     if (path) return encodePath(path)
   }
+  if (signal?.aborted) throw new Error(requestMsg.cancelRequest)
 
   try {
-    return await getOnlineOtherSourceMusicUrlByLocal(musicInfo, isRefresh).then(({ url, quality, isFromCache }) => {
+    return await getOnlineOtherSourceMusicUrlByLocal(musicInfo, isRefresh, signal).then(({ url, quality, isFromCache }) => {
       if (!isFromCache) void saveMusicUrl(musicInfo, quality, url)
       return url
     })
-  } catch {}
+  } catch (err) {
+    if (signal?.aborted || (err instanceof Error && err.message == requestMsg.cancelRequest)) throw err
+  }
 
   if (!allowToggleSource) throw new Error('failed')
 
   onToggleSource()
   return getOtherSourceByLocal(musicInfo, async(otherSource) => {
-    return getOnlineOtherSourceMusicUrl({ musicInfos: [...otherSource], onToggleSource, isRefresh }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache }) => {
+    return getOnlineOtherSourceMusicUrl({ musicInfos: [...otherSource], onToggleSource, isRefresh, signal }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache }) => {
       // saveLyric(musicInfo, data.lyricInfo)
       if (!isFromCache) void saveMusicUrl(targetMusicInfo, targetQuality, url)
 
       // TODO: save url ?
       return url
     })
-  })
+  }, signal)
 }
 
 export const getPicUrl = async({ musicInfo, listId, isRefresh, onToggleSource = () => {} }: {

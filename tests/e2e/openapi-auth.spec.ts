@@ -57,6 +57,8 @@ test.describe('open api auth', () => {
     const port = 25000 + Math.floor(Math.random() * 3000)
     const launched = await launchApp({ setting: { 'openAPI.port': String(port) } })
     const { page, databasePath } = launched
+    const secureStorageAvailable = await launched.app.evaluate(({ safeStorage }) => safeStorage.isEncryptionAvailable())
+    expect(secureStorageAvailable).toBe(true)
     const base = `http://127.0.0.1:${port}`
 
     try {
@@ -67,10 +69,22 @@ test.describe('open api auth', () => {
 
       await page.locator('label[for="setting_open_api_enable"]').click()
       await waitForSqliteSetting(databasePath, 'openAPI.enable', value => value === true)
-      const controlToken = await waitForSqliteStringChange(databasePath, 'openAPI.token', null)
-      const readToken = readSqliteSetting(databasePath, 'openAPI.readToken')
-      expect(typeof readToken).toBe('string')
+      const storedControlToken = await waitForSqliteStringChange(databasePath, 'openAPI.token', null)
+      const storedReadToken = readSqliteSetting(databasePath, 'openAPI.readToken')
+      const readAppToken = async(key: 'openAPI.token' | 'openAPI.readToken'): Promise<string> => {
+        return await page.evaluate(settingKey => {
+          const settings = (window as unknown as { fmdData: { appSetting: Record<string, string> } }).fmdData.appSetting
+          return settings[settingKey]
+        }, key)
+      }
+      const controlToken = await readAppToken('openAPI.token')
+      const readToken = await readAppToken('openAPI.readToken')
+      expect(controlToken).toBeTruthy()
       expect(readToken).toBeTruthy()
+      expect(storedControlToken).toMatch(/^fmd-secret:v1:/)
+      expect(storedControlToken).not.toContain(controlToken)
+      expect(storedReadToken).toMatch(/^fmd-secret:v1:/)
+      expect(storedReadToken).not.toContain(readToken)
       await expect(page.getByText(controlToken, { exact: false })).toBeVisible()
 
       await waitForServerUp(`${base}/status`)
@@ -134,7 +148,11 @@ test.describe('open api auth', () => {
       expect(allowedOrigin.headers.get('access-control-allow-origin')).toBe('http://localhost:3000')
 
       await page.getByText('Regenerate tokens', { exact: false }).click()
-      const regenerated = await waitForSqliteStringChange(databasePath, 'openAPI.token', controlToken)
+      const storedRegenerated = await waitForSqliteStringChange(databasePath, 'openAPI.token', storedControlToken)
+      await expect.poll(() => readAppToken('openAPI.token')).not.toBe(controlToken)
+      const regenerated = await readAppToken('openAPI.token')
+      expect(storedRegenerated).toMatch(/^fmd-secret:v1:/)
+      expect(storedRegenerated).not.toContain(regenerated)
 
       const oldTokenRequest = await fetch(`${base}/status`, {
         headers: { Authorization: `Bearer ${controlToken}` },

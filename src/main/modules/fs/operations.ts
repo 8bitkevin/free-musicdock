@@ -1,5 +1,5 @@
 // 文件操作的具体实现：只依赖 node:fs，便于独立单测。
-// 入参校验在 @shared/fs，IPC 注册在 index.ts。
+// 入参校验在 @shared/fs，路径白名单在 policy.ts，IPC 注册在 index.ts。
 
 import { constants } from 'node:fs'
 import { access, copyFile, mkdir, readFile, rename, unlink } from 'node:fs/promises'
@@ -29,7 +29,7 @@ export const runFsRequest = async(request: FmdFsRequest): Promise<FmdFsResult> =
         try {
           await unlink(request.path)
         } catch (err) {
-          // 与原 removeFile 行为一致：文件不存在视为成功
+          // 文件不存在视为成功
           if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
         }
         return { ok: true, value: null }

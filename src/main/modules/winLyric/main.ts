@@ -133,11 +133,11 @@ export const createWindow = () => {
     alwaysOnTop: isAlwaysOnTop,
     skipTaskbar: !isShowTaskbar,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: false,
-      webSecurity: false,
-      sandbox: false,
-      nodeIntegration: true,
+      preload: path.join(__dirname, 'lyric-preload.js'),
+      contextIsolation: true,
+      webSecurity: true,
+      sandbox: true,
+      nodeIntegration: false,
       enableWebSQL: false,
       webgl: false,
       spellcheck: false, // 禁用拼写检查器

@@ -290,11 +290,7 @@ export default {
     const localApiHealth = ref([])
     const refreshLocalApiHealth = async() => {
       try {
-        const result = await window.fmd.http.request({
-          url: 'http://127.0.0.1:3527/health',
-          method: 'get',
-          timeout: 3000,
-        }).promise
+        const result = await window.fmd.localApi.request({ op: 'health' }).promise
         if (!result.ok) throw new Error(result.error.message)
         const body = JSON.parse(result.response.body)
         localApiHealth.value = (body.providers ?? []).map(provider => ({
@@ -302,9 +298,11 @@ export default {
           name: `本地服务 · ${provider.name ?? provider.id}`,
           label: provider.status === 'ok'
             ? t('setting__basic_source_status_success')
-            : provider.status === 'unknown'
-              ? t('setting__basic_source_status_initing')
-              : t('setting__basic_source_status_unavailable'),
+            : provider.status === 'rate_limited'
+              ? t('setting__basic_source_status_rate_limited')
+              : provider.status === 'unknown'
+                ? t('setting__basic_source_status_initing')
+                : t('setting__basic_source_status_unavailable'),
         }))
       } catch {
         localApiHealth.value = [{

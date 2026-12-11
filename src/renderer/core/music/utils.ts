@@ -157,7 +157,37 @@ export const getCachedLyricInfo = async(musicInfo: FMD.Music.MusicInfo): Promise
   return null
 }
 
-export const getOnlineOtherSourceMusicUrlByLocal = async(musicInfo: FMD.Music.MusicInfoLocal, isRefresh: boolean): Promise<{
+interface CancelableRequest<T> {
+  promise: Promise<T>
+  cancelHttp?: () => void
+}
+
+/**
+ * 把 AbortSignal 绑定到旧 SDK 的请求对象上。
+ * 旧 SDK 只返回 cancelHttp，不认识 signal，必须由调用方在取消时主动中止底层请求。
+ */
+const bindRequestSignal = <T>(requestObj: CancelableRequest<T>, signal?: AbortSignal): Promise<T> => {
+  if (!signal) return requestObj.promise
+  if (signal.aborted) {
+    requestObj.cancelHttp?.()
+    return Promise.reject(new Error(requestMsg.cancelRequest))
+  }
+  const onAbort = (): void => { requestObj.cancelHttp?.() }
+  signal.addEventListener('abort', onAbort, { once: true })
+  return requestObj.promise.finally(() => {
+    signal.removeEventListener('abort', onAbort)
+  })
+}
+
+const throwIfAborted = (signal?: AbortSignal): void => {
+  if (signal?.aborted) throw new Error(requestMsg.cancelRequest)
+}
+
+const isCanceledError = (error: unknown, signal?: AbortSignal): boolean => {
+  return signal?.aborted === true || (error instanceof Error && error.message == requestMsg.cancelRequest)
+}
+
+export const getOnlineOtherSourceMusicUrlByLocal = async(musicInfo: FMD.Music.MusicInfoLocal, isRefresh: boolean, signal?: AbortSignal): Promise<{
   url: string
   quality: FMD.Quality
   isFromCache: boolean
@@ -168,10 +198,11 @@ export const getOnlineOtherSourceMusicUrlByLocal = async(musicInfo: FMD.Music.Mu
 
   const cachedUrl = await getStoreMusicUrl(musicInfo, quality)
   if (cachedUrl && !isRefresh) return { url: cachedUrl, quality, isFromCache: true }
+  throwIfAborted(signal)
 
   let reqPromise
   try {
-    reqPromise = apis('local').getMusicUrl(toOldMusicInfo(musicInfo), null).promise
+    reqPromise = bindRequestSignal<{ url: string }>(apis('local').getMusicUrl(toOldMusicInfo(musicInfo), null), signal)
   } catch (err) {
     reqPromise = Promise.reject(err)
   }
@@ -251,12 +282,13 @@ export const getFallbackQuality = (musicInfo: FMD.Music.MusicInfoOnline, current
   return null
 }
 
-export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggleSource, isRefresh, retryedSource = [] }: {
+export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggleSource, isRefresh, retryedSource = [], signal }: {
   musicInfos: FMD.Music.MusicInfoOnline[]
   quality?: FMD.Quality
   onToggleSource: (musicInfo?: FMD.Music.MusicInfoOnline) => void
   isRefresh: boolean
   retryedSource?: FMD.OnlineSource[]
+  signal?: AbortSignal
 }): Promise<{
   url: string
   musicInfo: FMD.Music.MusicInfoOnline
@@ -264,6 +296,7 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
   isFromCache: boolean
 }> => {
   if (!hasUsableMusicSource()) throw new Error(window.i18n.t('source__empty_hint'))
+  throwIfAborted(signal)
   if (!await window.fmdRuntime.apiInitPromise[0]) throw new Error('source init failed')
 
   let musicInfo: FMD.Music.MusicInfoOnline | null = null
@@ -283,10 +316,11 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
 
   const cachedUrl = await getStoreMusicUrl(musicInfo, itemQuality)
   if (cachedUrl && !isRefresh) return { url: cachedUrl, musicInfo, quality: itemQuality, isFromCache: true }
+  throwIfAborted(signal)
 
   let reqPromise
   try {
-    reqPromise = musicSdk[musicInfo.source].getMusicUrl(toOldMusicInfo(musicInfo), itemQuality).promise
+    reqPromise = bindRequestSignal<{ url: string, type: FMD.Quality }>(musicSdk[musicInfo.source].getMusicUrl(toOldMusicInfo(musicInfo), itemQuality), signal)
   } catch (err) {
     reqPromise = Promise.reject(err)
   }
@@ -296,20 +330,22 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
     return { musicInfo, url, quality: type, isFromCache: false }
      
   }).catch((err: unknown) => {
+    if (isCanceledError(err, signal)) throw err
     if (err instanceof Error && err.message == requestMsg.tooManyRequests) throw err
-    return getOnlineOtherSourceMusicUrl({ musicInfos, quality, onToggleSource, isRefresh, retryedSource })
+    return getOnlineOtherSourceMusicUrl({ musicInfos, quality, onToggleSource, isRefresh, retryedSource, signal })
   })
 }
 
 /**
  * 获取在线音乐URL
  */
-export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource }: {
+export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, signal }: {
   musicInfo: FMD.Music.MusicInfoOnline
   quality?: FMD.Quality
   isRefresh: boolean
   allowToggleSource: boolean
   onToggleSource: (musicInfo?: FMD.Music.MusicInfoOnline) => void
+  signal?: AbortSignal
 }): Promise<{
   url: string
   musicInfo: FMD.Music.MusicInfoOnline
@@ -317,19 +353,21 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
   isFromCache: boolean
 }> => {
   if (!hasUsableMusicSource()) throw new Error(window.i18n.t('source__empty_hint'))
+  throwIfAborted(signal)
   if (!await window.fmdRuntime.apiInitPromise[0]) throw new Error('source init failed')
   // console.log(musicInfo.source)
   const targetQuality = quality ?? getPlayQuality(appSetting['player.playQuality'], musicInfo)
 
   let reqPromise
   try {
-    reqPromise = musicSdk[musicInfo.source].getMusicUrl(toOldMusicInfo(musicInfo), targetQuality).promise
+    reqPromise = bindRequestSignal<{ url: string, type: FMD.Quality }>(musicSdk[musicInfo.source].getMusicUrl(toOldMusicInfo(musicInfo), targetQuality), signal)
   } catch (err) {
     reqPromise = Promise.reject(err)
   }
   return reqPromise.then(({ url, type }: { url: string, type: FMD.Quality }) => {
     return { musicInfo, url, quality: type, isFromCache: false }
   }).catch(async(err: unknown) => {
+    if (isCanceledError(err, signal)) throw err
     if (!allowToggleSource || (err instanceof Error && err.message == requestMsg.tooManyRequests)) throw err
     onToggleSource()
      
@@ -341,6 +379,7 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
           quality,
           isRefresh,
           retryedSource: [musicInfo.source],
+          signal,
         })
       }
       throw err

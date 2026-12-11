@@ -1,3 +1,4 @@
+import './bootstrap'
 import { createApp } from 'vue'
 
 import { i18nPlugin } from './plugins/i18n'

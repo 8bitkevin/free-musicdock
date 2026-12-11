@@ -132,7 +132,17 @@ export default {
             }
           })
           if (lists.length) this.source = lists[0].source
-          for (const s of lists) this.lists[s.source] = s.list.map(s => markRaw(toNewMusicInfo(s)))
+          for (const s of lists) {
+            // 手动换源允许其他歌手的同名版本，但仍过滤掉完全无关的搜索结果。
+            const scored = s.list
+              .map(item => ({ item, score: this.looseScore(item, musicInfo.name, musicInfo.singer) }))
+              .filter(entry => entry.score >= 0)
+              .sort((a, b) => b.score - a.score)
+            this.lists[s.source] = scored.map(entry => markRaw(toNewMusicInfo(entry.item)))
+          }
+          // 默认切到第一个有同名结果的平台，避免打开就是空列表。
+          const firstWithItems = lists.find(item => (this.lists[item.source] ?? []).length)
+          if (firstWithItems) this.source = firstWithItems.source
         }).catch(() => {
           if (this.searchKey != searchKey) return
           this.isError = true
@@ -144,6 +154,25 @@ export default {
     },
   },
   methods: {
+    normalizeTitle(value) {
+      return String(value || '').toLowerCase().replace(/[\s'|.,，、&"()（）`~\-<>|/\\\]\[!！]/g, '')
+    },
+    /**
+     * 手动换源使用宽松匹配：歌名一致即可，歌手不一致不扣分，
+     * 只用于把平台返回的无关结果过滤掉；自动播放仍使用严格匹配。
+     */
+    looseScore(item, name, singer) {
+      const target = this.normalizeTitle(name)
+      const title = this.normalizeTitle(item.name)
+      if (!target || !title) return -1
+      let score = 0
+      if (title === target) score += 100
+      else if (title.includes(target) || target.includes(title)) score += 60
+      else return -1
+      const targetSinger = this.normalizeTitle(singer)
+      if (targetSinger && this.normalizeTitle(item.singer).includes(targetSinger)) score += 40
+      return score
+    },
     handleClose() {
       this.$emit('update:show', false)
     },

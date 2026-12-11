@@ -15,7 +15,9 @@
 CI 要求：
 
 - PR 到 `master` 必须跑 1-5。
-- 发布 workflow 只由 `v*` tag 触发，绑定 `release` environment 审批。
+- 发布 workflow 由 `v*` tag 或手动触发；Windows/macOS 发布 Job 均依赖 Ubuntu `Quality` Job，后者必须通过 lint、类型检查、单测、生产依赖审计与完整常规 E2E，平台发布 Job 绑定 `release` environment 审批。
+- 正式发布必须配置 `CSC_LINK`、`CSC_KEY_PASSWORD`；macOS 还需完整的 Apple 公证凭据组（workflow 默认使用 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID`）。缺少凭据时构建前失败，不允许静默发布未签名产物。
+- Windows/macOS 发布分别生成 `SHA256SUMS-windows`、`SHA256SUMS-macos` 并重新校验，tag 发布时上传 Release；beta 产物同样使用 SHA-256，不再使用 MD5。
 - 构建矩阵：`windows-latest`、`macos-latest`；`ubuntu-latest` 作为静态检查与单测环境。
 
 ## 2. 编码规范
@@ -76,7 +78,8 @@ CI 要求：
 ## 4. 依赖策略
 
 - 只用官方 npm 源；禁止 `github:` fork 依赖。
-- 包管理器固定为 pnpm（`packageManager` 字段 + Node 22）；`pnpm-lock.yaml` 必须提交，CI 使用 `pnpm install --frozen-lockfile`。
+- 根项目包管理器固定为 pnpm（`packageManager` 字段 + Node 22）；`pnpm-lock.yaml` 必须提交，CI 使用 `pnpm install --frozen-lockfile`。
+- `tools/local-music-api` 是随应用发布的取流服务，只使用 Node 内置模块，不安装任何 npm 依赖，因此没有独立 lockfile 与安装步骤；根 `pnpm run audit` 覆盖全部生产依赖。
 - `overrides` 禁止写 `"latest"`，必须固定版本。
 - 新增依赖必须说明：用途、体积、许可证、替代方案。
 - 原生模块（better-sqlite3、font-list）升级必须验证 Windows/macOS ABI。

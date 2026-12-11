@@ -11,12 +11,12 @@
 | 包管理器 | pnpm 12 + Node 22 |
 | 平台 | Windows 10+（x64 / arm64）、macOS（Intel / Apple Silicon） |
 | 质量门禁 | `lint` / `typecheck` / `test` / `build` 通过 |
-| 测试 | 单测 351；E2E 35 passed / 1 skipped |
+| 测试 | 单测 376；E2E 37 passed / 1 skipped |
 | 同步 | WebDAV + HLC/LWW，离线队列与冲突落库 |
 | 开放 API | `/v1` 规范路径 + 根路径兼容别名，OpenAPI 3.1 |
 | 诊断 | 版本 / 数据库 / 音源健康 / 最近错误 / 同步冲突 |
 
-**当前重点：** 发布链路与跨平台质量基线。macOS 签名与公证、自动更新接入仍待凭据与托管环境；Windows 性能基线缺少对应设备与测试音源；内置本地取流服务已支持酷我、网易云、酷狗，QQ 需登录、咪咕受反爬限制，失败时自动回退。
+**当前重点：** 发布链路与跨平台质量基线。正式发布已配置签名/公证强制门禁、hardened runtime 与 SHA-256 校验，但 macOS 和 Windows 的真实签名验收仍待证书及托管环境；自动更新接入仍待完成，Windows 性能基线缺少对应设备与测试音源。内置本地取流服务使用自有实现、无第三方取流依赖，已支持酷我、网易云、酷狗，QQ 需登录、咪咕受反爬限制，失败时自动回退。
 
 ## 2. 里程碑
 
@@ -46,7 +46,7 @@
 
 ### M4 同步与诊断
 
-- WebDAV 密码迁移到 Electron `safeStorage`。
+- 敏感设置已使用 Electron `safeStorage` 加密，公网 WebDAV 仅允许 HTTPS。
 - 扩展同步实体：歌词、下载记录、播放历史。
 - 诊断包覆盖更多运行状态与错误分类。
 

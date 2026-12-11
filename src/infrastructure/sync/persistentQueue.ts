@@ -24,20 +24,27 @@ export class PersistentSyncQueue<T = unknown> {
   ) {}
 
   async restore(): Promise<void> {
-    const rows = await this.repository.listSince(this.deviceId, 0)
     const ops: SyncOp<T>[] = []
-    for (const row of rows) {
-      const hlc = decodeHlc(row.hlc)
-      if (!hlc) continue
-      ops.push({
-        id: `${this.deviceId}:${row.seq}`,
-        entity: row.entity,
-        entityId: row.entity_id,
-        kind: row.op as SyncOpKind,
-        hlc,
-        payload: parsePayload<T>(row.payload),
-      })
-      this.seqByOp.set(`${this.deviceId}:${row.seq}`, row.seq)
+    const pageSize = 500
+    let sinceSeq = 0
+    while (true) {
+      const rows = await this.repository.listSince(this.deviceId, sinceSeq, pageSize)
+      for (const row of rows) {
+        const hlc = decodeHlc(row.hlc)
+        if (!hlc) continue
+        ops.push({
+          id: `${this.deviceId}:${row.seq}`,
+          entity: row.entity,
+          entityId: row.entity_id,
+          kind: row.op as SyncOpKind,
+          hlc,
+          payload: parsePayload<T>(row.payload),
+        })
+        this.seqByOp.set(`${this.deviceId}:${row.seq}`, row.seq)
+      }
+      const lastSeq = rows.at(-1)?.seq
+      if (rows.length < pageSize || lastSeq == null) break
+      sinceSeq = lastSeq
     }
     this.engine.restore(ops)
   }
@@ -69,16 +76,28 @@ export class PersistentSyncQueue<T = unknown> {
     return this.engine.exportPending()
   }
 
+  /** 当前完整状态转为可兼容旧客户端的 operations，避免覆盖尚未拉取的增量。 */
+  snapshotOps(): SyncOp<T>[] {
+    return this.engine.snapshot().map(entry => ({
+      id: `${this.deviceId}:snapshot:${encodeURIComponent(entry.entity)}:${encodeURIComponent(entry.entityId)}`,
+      entity: entry.entity,
+      entityId: entry.entityId,
+      kind: entry.value == null ? 'delete' : 'set',
+      hlc: entry.hlc,
+      payload: entry.value ?? undefined,
+    }))
+  }
+
   async acknowledge(opIds: string[]): Promise<void> {
     if (!opIds.length) return
-    let maxSeq = 0
+    const confirmedSeqs: number[] = []
     for (const id of opIds) {
       const seq = this.seqByOp.get(id)
-      if (seq != null && seq > maxSeq) maxSeq = seq
+      if (seq != null) confirmedSeqs.push(seq)
       this.seqByOp.delete(id)
     }
     this.engine.acknowledge(opIds)
-    if (maxSeq > 0) await this.repository.prune(this.deviceId, maxSeq)
+    await this.repository.remove(this.deviceId, confirmedSeqs)
   }
 
   receive(ops: SyncOp<T>[]): ReturnType<SyncEngine<T>['receive']> {

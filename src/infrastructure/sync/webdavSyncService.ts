@@ -1,6 +1,7 @@
 // 基于 WebDAV 的设备间 oplog 交换：每台设备只写自己的文件，读取对端文件后按 HLC/LWW 合并。
 // 不依赖 Electron，便于用本地 HTTP 服务或内存适配器做端到端测试。
 
+import { compareHlc } from '@domain/sync/hlc'
 import type { SyncConflict, SyncOp } from '@domain/sync/oplog'
 import type { SyncConflictRepository } from '@root/infrastructure/sqlite/repositories/syncConflict'
 import type { PersistentSyncQueue } from './persistentQueue'
@@ -61,19 +62,19 @@ export class WebDavSyncService<T = unknown> {
     return [...peers].sort()
   }
 
-  /** 把本地待同步 oplog 写入自己的设备文件，成功后确认并裁剪。 */
+  /** 有增量时上传当前完整状态，成功后只确认本次 pending。 */
   async push(now = Date.now()): Promise<number> {
-    const ops = this.queue.pendingOps()
-    if (!ops.length) return 0
+    const pendingOps = this.queue.pendingOps()
+    if (!pendingOps.length) return 0
     const payload: RemoteDeviceOps<T> = {
       version: 1,
       deviceId: this.deviceId,
       updatedAt: now,
-      ops,
+      ops: this.queue.snapshotOps(),
     }
     await this.store.put(this.devicePath(this.deviceId), JSON.stringify(payload))
-    await this.queue.acknowledge(ops.map(op => op.id))
-    return ops.length
+    await this.queue.acknowledge(pendingOps.map(op => op.id))
+    return pendingOps.length
   }
 
   /** 读取对端设备文件并应用；返回所有可见冲突。 */
@@ -90,8 +91,12 @@ export class WebDavSyncService<T = unknown> {
         continue
       }
       if (payload.version !== 1 || !Array.isArray(payload.ops)) continue
+      const changedOps = payload.ops.filter(op => {
+        const current = this.queue.get(op.entity, op.entityId)
+        return !current || compareHlc(op.hlc, current.hlc) > 0
+      })
       conflicts.push(...this.queue.receive(payload.ops))
-      this.onRemoteOps?.(payload.ops)
+      this.onRemoteOps?.(changedOps)
     }
     if (conflicts.length) await this.conflicts?.record(this.deviceId, conflicts)
     return conflicts

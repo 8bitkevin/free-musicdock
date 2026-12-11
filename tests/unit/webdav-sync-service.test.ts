@@ -157,4 +157,54 @@ describe('WebDavSyncService', () => {
     await syncB.sync()
     expect(queueB.get('list', '1')?.value).toBe('from-b')
   })
+
+  it('对端延迟拉取与新设备加入时仍能获得完整状态', async() => {
+    const dav = createFakeDav()
+    const repoA = createRepo()
+    const repoB = createRepo()
+    const repoC = createRepo()
+    let now = 1000
+    const queueA = new PersistentSyncQueue(repoA.repos.syncOplog, 'a', new SyncEngine<string>({ nodeId: 'a', now: () => now }))
+    const queueB = new PersistentSyncQueue(repoB.repos.syncOplog, 'b', new SyncEngine<string>({ nodeId: 'b', now: () => 1000 }))
+    const queueC = new PersistentSyncQueue(repoC.repos.syncOplog, 'c', new SyncEngine<string>({ nodeId: 'c', now: () => 1000 }))
+    const syncA = new WebDavSyncService(new WebDavStore('https://dav.test/root', dav.http), queueA, 'a')
+    const syncB = new WebDavSyncService(new WebDavStore('https://dav.test/root', dav.http), queueB, 'b')
+    const syncC = new WebDavSyncService(new WebDavStore('https://dav.test/root', dav.http), queueC, 'c')
+
+    await queueA.set('list', 'first', 'must-not-be-lost')
+    await syncA.push()
+    now = 2000
+    await queueA.set('setting', 'common.fontSize', { value: 18 })
+    await syncA.push()
+    expect(queueA.pendingOps()).toHaveLength(0)
+
+    await syncB.pull(['a'])
+    expect(queueB.get('list', 'first')?.value).toBe('must-not-be-lost')
+    expect(queueB.get('setting', 'common.fontSize')?.value).toEqual({ value: 18 })
+
+    await syncC.pull(['a'])
+    expect(queueC.get('list', 'first')?.value).toBe('must-not-be-lost')
+    expect(queueC.get('setting', 'common.fontSize')?.value).toEqual({ value: 18 })
+  })
+
+  it('分页恢复超过 500 条日志，并且只删除明确确认的 seq', async() => {
+    const repo = createRepo()
+    let now = 1000
+    const queue = new PersistentSyncQueue(repo.repos.syncOplog, 'a', new SyncEngine<string>({ nodeId: 'a', now: () => now++ }))
+    for (let index = 0; index <= 500; index++) {
+      await queue.set('setting', `key-${index}`, { value: index })
+    }
+
+    const restored = new PersistentSyncQueue(repo.repos.syncOplog, 'a', new SyncEngine<string>({ nodeId: 'a', now: () => now++ }))
+    await restored.restore()
+    expect(restored.pendingOps()).toHaveLength(501)
+
+    const extra = await restored.set('setting', 'key-501', { value: 501 })
+    await restored.acknowledge([extra.id])
+    expect(await repo.repos.syncOplog.count('a')).toBe(501)
+    expect(restored.pendingOps()).toHaveLength(501)
+
+    await restored.acknowledge(restored.pendingOps().map(op => op.id))
+    expect(await repo.repos.syncOplog.count('a')).toBe(0)
+  }, 15_000)
 })

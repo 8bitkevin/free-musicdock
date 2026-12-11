@@ -17,14 +17,41 @@ const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() => z.union([
 export const SettingValueSchema = jsonValueSchema
 export const SettingsSnapshotSchema = z.record(z.string(), jsonValueSchema)
 
+export const SENSITIVE_SETTING_KEYS = [
+  'sync.webdav.password',
+  'openAPI.token',
+  'openAPI.readToken',
+] as const
+const SECRET_PREFIX = 'fmd-secret:v1:'
+
+export interface SecretCodec {
+  encrypt: (value: string) => string
+  decrypt: (value: string) => string
+}
+
 export interface SqliteSettingsStoreOptions {
   debounceMs?: number
   now?: () => number
+  secretCodec?: SecretCodec
+}
+
+export const redactSensitiveSettings = <T extends Record<string, JsonValue>>(settings: T): T => {
+  const redacted = { ...settings }
+  for (const key of SENSITIVE_SETTING_KEYS) {
+    if (key in redacted) (redacted as Record<string, JsonValue>)[key] = ''
+  }
+  return redacted
+}
+
+const unavailableCodec: SecretCodec = {
+  encrypt: () => { throw new Error('Secure storage is unavailable') },
+  decrypt: () => { throw new Error('Secure storage is unavailable') },
 }
 
 export class SqliteSettingsStore {
   private readonly debounceMs: number
   private readonly now: () => number
+  private readonly secretCodec: SecretCodec
   private pending: Record<string, JsonValue> = {}
   private timer: ReturnType<typeof setTimeout> | null = null
   private writing: Promise<void> = Promise.resolve()
@@ -32,6 +59,42 @@ export class SqliteSettingsStore {
   constructor(private readonly db: SqliteKysely, options: SqliteSettingsStoreOptions = {}) {
     this.debounceMs = options.debounceMs ?? 200
     this.now = options.now ?? Date.now
+    this.secretCodec = options.secretCodec ?? unavailableCodec
+  }
+
+  private encodeValue(key: string, value: JsonValue): JsonValue {
+    if (!SENSITIVE_SETTING_KEYS.includes(key as typeof SENSITIVE_SETTING_KEYS[number])) return value
+    if (typeof value !== 'string' || !value) return ''
+    return `${SECRET_PREFIX}${this.secretCodec.encrypt(value)}`
+  }
+
+  private decodeValue(key: string, value: JsonValue): { value: JsonValue, migrate: boolean } {
+    if (!SENSITIVE_SETTING_KEYS.includes(key as typeof SENSITIVE_SETTING_KEYS[number])) return { value, migrate: false }
+    if (typeof value !== 'string' || !value) return { value: '', migrate: false }
+    if (!value.startsWith(SECRET_PREFIX)) return { value, migrate: true }
+    try {
+      return { value: this.secretCodec.decrypt(value.slice(SECRET_PREFIX.length)), migrate: false }
+    } catch {
+      return { value: '', migrate: false }
+    }
+  }
+
+  private async readValue(key: string, valueJson: string): Promise<{ found: boolean, value?: JsonValue }> {
+    try {
+      const checked = jsonValueSchema.safeParse(JSON.parse(valueJson))
+      if (!checked.success) return { found: false }
+      const decoded = this.decodeValue(key, checked.data)
+      if (decoded.migrate) {
+        try {
+          await this.setMany({ [key]: decoded.value })
+        } catch {
+          return { found: true, value: '' }
+        }
+      }
+      return { found: true, value: decoded.value }
+    } catch {
+      return { found: false }
+    }
   }
 
   async loadAll(): Promise<Record<string, JsonValue>> {
@@ -40,13 +103,8 @@ export class SqliteSettingsStore {
     for (const row of rows) {
       // 以 __ 开头的 key 为内部元数据（如迁移标记），不作为业务设置返回
       if (row.key.startsWith('__')) continue
-      try {
-        const parsed: unknown = JSON.parse(row.value_json)
-        const checked = jsonValueSchema.safeParse(parsed)
-        if (checked.success) result[row.key] = checked.data
-      } catch {
-        // 损坏的单条设置跳过，不影响其他 key
-      }
+      const decoded = await this.readValue(row.key, row.value_json)
+      if (decoded.found && decoded.value !== undefined) result[row.key] = decoded.value
     }
     return result
   }
@@ -57,21 +115,26 @@ export class SqliteSettingsStore {
       .where('key', '=', key)
       .executeTakeFirst()
     if (!row) return undefined
-    try {
-      const checked = jsonValueSchema.safeParse(JSON.parse(row.value_json))
-      return checked.success ? checked.data : undefined
-    } catch {
-      return undefined
-    }
+    const decoded = await this.readValue(key, row.value_json)
+    return decoded.found ? decoded.value : undefined
   }
 
   async setMany(patch: Record<string, JsonValue>): Promise<void> {
     const entries = Object.entries(patch)
     if (!entries.length) return
     const updatedAt = this.now()
+    const encodedEntries: Array<[string, JsonValue]> = []
+    let encryptionError: unknown = null
+    for (const [key, value] of entries) {
+      try {
+        encodedEntries.push([key, this.encodeValue(key, value)])
+      } catch (error) {
+        encryptionError = error
+      }
+    }
 
     await this.db.transaction().execute(async(trx) => {
-      for (const [key, value] of entries) {
+      for (const [key, value] of encodedEntries) {
         const valueJson = JSON.stringify(value)
         await trx.insertInto('setting')
           .values({ key, value_json: valueJson, updated_at: updatedAt, hlc: null })
@@ -79,6 +142,7 @@ export class SqliteSettingsStore {
           .execute()
       }
     })
+    if (encryptionError) throw encryptionError
   }
 
   /** 去抖写入：多次调用合并为一次事务。 */
@@ -100,7 +164,7 @@ export class SqliteSettingsStore {
     this.pending = {}
     if (!Object.keys(pending).length) return
 
-    this.writing = this.writing.then(() => this.setMany(pending))
+    this.writing = this.writing.catch(() => {}).then(() => this.setMany(pending))
     await this.writing
   }
 

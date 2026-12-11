@@ -88,10 +88,22 @@ jobs:
           name: free-musicdock-win_arm64-green
           path: build/*win_arm64-green.7z
 
-      - name: Generate file MD5
+      - name: Generate and verify SHA-256 checksums
+        working-directory: build
         run: |
-          cd build
-          Get-FileHash *.exe,*.7z -Algorithm MD5 | Format-List
+          $files = Get-ChildItem -File *.exe,*.7z
+          $hashes = $files | Get-FileHash -Algorithm SHA256
+          $hashes | ForEach-Object { '{0}  {1}' -f $_.Hash.ToLowerInvariant(), (Split-Path $_.Path -Leaf) } | Set-Content -Path SHA256SUMS-windows -Encoding ascii
+          Get-Content SHA256SUMS-windows | ForEach-Object {
+            $parts = $_ -split '  ', 2
+            if ((Get-FileHash $parts[1] -Algorithm SHA256).Hash -ne $parts[0]) { throw "Checksum mismatch: $($parts[1])" }
+          }
+
+      - name: Upload checksums
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-musicdock-sha256-windows
+          path: build/SHA256SUMS-windows
 
   Mac:
     name: Mac
@@ -130,8 +142,15 @@ jobs:
           name: free-musicdock-mac-dmg-arm64
           path: build/*-arm64.dmg
 
-      - name: Generate file MD5
+      - name: Generate and verify SHA-256 checksums
+        working-directory: build
         run: |
-          cd build
-          md5 *.dmg
+          shasum -a 256 *.dmg > SHA256SUMS-macos
+          shasum -a 256 -c SHA256SUMS-macos
+
+      - name: Upload checksums
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-musicdock-sha256-macos
+          path: build/SHA256SUMS-macos
 

@@ -10,10 +10,12 @@ import { getFallbackQuality, getPlayQuality } from '@renderer/core/music/utils'
 const isOnlineMusic = (info: FMD.Music.MusicInfo | FMD.Download.ListItem): info is FMD.Music.MusicInfoOnline => !('progress' in info) && 'source' in info && info.source != 'local'
 
 const SKIP_FALLBACK_TIMEOUT_MS = 8000
+const MAX_CONSECUTIVE_FAILURES = 5
 
 export default () => {
   const t = useI18n()
   let retryNum = 0
+  let consecutiveFailures = 0
   let prevTimeoutId: string | null = null
 
   let loadingTimeout: NodeJS.Timeout | null = null
@@ -94,6 +96,7 @@ export default () => {
 
   const handlePlaying = () => {
     clearFallbackTimeout()
+    consecutiveFailures = 0
     setAllStatus('')
     clearLoadingTimeout()
   }
@@ -110,6 +113,16 @@ export default () => {
   const skipOnError = () => {
     clearFallbackTimeout()
     if (!appSetting['player.autoSkipOnError']) return
+    // 连续失败过多时停止自动切歌，避免在平台限流或整张列表不可用时无限请求。
+    consecutiveFailures += 1
+    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+      clearDelayNextTimeout()
+      clearLoadingTimeout()
+      window.fmdRuntime.isPlayedStop = true
+      setStop()
+      setAllStatus(t('player__error_too_many'))
+      return
+    }
     if (document.hidden) {
       console.warn('error skip to next')
       void playNext(true)

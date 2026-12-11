@@ -29,12 +29,7 @@ export const setWindowResizeable = (resizable: boolean) => {
 export const sendConnectMainWindowEvent = () => {
   rendererSend(WIN_LYRIC_RENDERER_EVENT_NAME.request_main_window_channel)
 }
-export const onProvideMainWindowChannel = (listener: FMD.IpcRendererEventListener): RemoveListener => {
-  rendererOn(WIN_LYRIC_RENDERER_EVENT_NAME.provide_main_window_channel, listener)
-  return () => {
-    rendererOff(WIN_LYRIC_RENDERER_EVENT_NAME.provide_main_window_channel, listener)
-  }
-}
+// MessagePort 由 preload 通过窗口内 postMessage 转交。
 export const onMainWindowInited = (listener: FMD.IpcRendererEventListener): RemoveListener => {
   rendererOn(WIN_LYRIC_RENDERER_EVENT_NAME.main_window_inited, listener)
   return () => {

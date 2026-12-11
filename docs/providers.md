@@ -83,6 +83,8 @@ Fan-out → Normalize → Match/Merge → Resolve → Health/Cache
 cache → 首选源 → 同曲其他源 → 标记健康度
 ```
 
+本地取流服务自动解析要求标题与歌手匹配；同名但不同歌手的版本只出现在手动「换源」弹窗中，由用户确认后再播放，避免自动播到翻唱或 DJ 版。
+
 - 缓存键：`track_id + provider_id + quality`。
 - URL 校验：协议、长度、HEAD 可达性。
 - 过期 URL 自动重解析。

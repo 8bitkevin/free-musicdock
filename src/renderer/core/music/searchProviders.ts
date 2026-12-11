@@ -34,7 +34,7 @@ for (const [index, source] of legacySources.entries()) {
     async search(query, signal) {
       if (signal.aborted) throw new AppError({ code: 'CANCELLED', message: 'search cancelled', retryable: false })
       const page = query.page ?? 1
-      const result = await sdk.musicSearch.search(query.keyword, page, query.limit ?? 30) as LegacySearchResult
+      const result = await sdk.musicSearch.search(query.keyword, page, query.limit ?? 30, 0, signal) as LegacySearchResult
       if (signal.aborted) throw new AppError({ code: 'CANCELLED', message: 'search cancelled', retryable: false })
       metadata.set(createSearchMetadataKey(source.id, query.keyword, page), {
         ...result,

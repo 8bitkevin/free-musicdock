@@ -97,4 +97,84 @@ describe('SqliteSettingsStore', () => {
     await store.remove(['a'])
     expect(await store.loadAll()).toEqual({ b: '2' })
   })
+
+  it('敏感设置以带版本密文落库，读取时透明解密', async() => {
+    const secureStore = new SqliteSettingsStore(kysely!, {
+      secretCodec: {
+        encrypt: value => Buffer.from(`encrypted:${value}`).toString('base64'),
+        decrypt: value => {
+          const decoded = Buffer.from(value, 'base64').toString('utf8')
+          if (!decoded.startsWith('encrypted:')) throw new Error('invalid ciphertext')
+          return decoded.slice('encrypted:'.length)
+        },
+      },
+    })
+    await secureStore.setMany({
+      'sync.webdav.password': 'dav-secret',
+      'openAPI.token': 'control-secret',
+      'openAPI.readToken': 'read-secret',
+      'common.langId': 'zh-cn',
+    })
+
+    const rows = opened!.db.prepare("SELECT key, value_json FROM setting WHERE key LIKE 'sync.webdav.password' OR key LIKE 'openAPI.%'").all() as Array<{ value_json: string }>
+    expect(rows).toHaveLength(3)
+    for (const row of rows) {
+      expect(row.value_json).toContain('fmd-secret:v1:')
+      expect(row.value_json).not.toMatch(/dav-secret|control-secret|read-secret/)
+    }
+    expect(await secureStore.loadAll()).toMatchObject({
+      'sync.webdav.password': 'dav-secret',
+      'openAPI.token': 'control-secret',
+      'openAPI.readToken': 'read-secret',
+    })
+  })
+
+  it('旧明文秘密在读取后自动迁移为密文', async() => {
+    opened!.db.prepare('INSERT INTO setting (key, value_json, updated_at, hlc) VALUES (?, ?, ?, ?)')
+      .run('sync.webdav.password', JSON.stringify('legacy-secret'), 1, null)
+    const secureStore = new SqliteSettingsStore(kysely!, {
+      secretCodec: {
+        encrypt: value => Buffer.from(value).toString('base64'),
+        decrypt: value => Buffer.from(value, 'base64').toString('utf8'),
+      },
+    })
+
+    expect(await secureStore.get('sync.webdav.password')).toBe('legacy-secret')
+    const row = opened!.db.prepare('SELECT value_json FROM setting WHERE key = ?').get('sync.webdav.password') as { value_json: string }
+    expect(row.value_json).toContain('fmd-secret:v1:')
+    expect(row.value_json).not.toContain('legacy-secret')
+  })
+
+  it('加密失败不阻塞普通设置，后续去抖写入可以恢复', async() => {
+    const secureStore = new SqliteSettingsStore(kysely!, {
+      debounceMs: 60_000,
+      secretCodec: {
+        encrypt: () => { throw new Error('keychain locked') },
+        decrypt: () => { throw new Error('keychain locked') },
+      },
+    })
+    await expect(secureStore.setMany({
+      'openAPI.token': 'secret',
+      'common.langId': 'zh-cn',
+    })).rejects.toThrow('keychain locked')
+    expect(await secureStore.get('common.langId')).toBe('zh-cn')
+
+    secureStore.set({ 'openAPI.token': 'secret' })
+    await expect(secureStore.flush()).rejects.toThrow('keychain locked')
+    secureStore.set({ 'player.volume': 0.7 })
+    await secureStore.flush()
+    expect(await secureStore.get('player.volume')).toBe(0.7)
+  })
+
+  it('解密失败回退为空字符串', async() => {
+    const secureStore = new SqliteSettingsStore(kysely!, {
+      secretCodec: {
+        encrypt: value => Buffer.from(value).toString('base64'),
+        decrypt: () => { throw new Error('keychain locked') },
+      },
+    })
+    await secureStore.setMany({ 'openAPI.token': 'secret' })
+    expect(await secureStore.get('openAPI.token')).toBe('')
+    expect(await secureStore.loadAll()).toMatchObject({ 'openAPI.token': '' })
+  })
 })

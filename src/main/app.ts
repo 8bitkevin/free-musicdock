@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { existsSync, mkdirSync, renameSync } from 'fs'
 import { app, shell, screen, nativeTheme, dialog } from 'electron'
+import log from 'electron-log/node'
 import { URL_SCHEME_RXP } from '@common/constants'
 import { getProxy, getTheme, initHotKey, initSetting, parseEnvParams } from './utils'
 import { navigationUrlWhiteList } from '@common/config'
@@ -116,8 +117,6 @@ export const applyElectronEnvParams = () => {
 
   // https://github.com/electron/electron/issues/22691
   app.commandLine.appendSwitch('wm-window-animations-disabled')
-
-  app.commandLine.appendSwitch('--disable-gpu-sandbox')
 
   // proxy
   if (global.envParams.cmdParams['proxy-server']) {
@@ -333,8 +332,14 @@ export const initAppSetting = async() => {
     try {
       await initV3Database(global.fmdDataPath)
     } catch (err) {
-      // v3 初始化/自动迁移失败时回退 JSON Store，应用仍可启动。
-      console.warn('v3 database init failed:', err)
+      // v3 初始化/自动迁移失败时回退 JSON Store，但必须让用户知道数据能力已降级。
+      log.warn('[database] v3 initialization failed', err)
+      dialog.showMessageBoxSync({
+        type: 'warning',
+        message: '数据库升级失败，已启用兼容模式',
+        detail: 'SQLite 数据库初始化失败，部分列表、历史或同步功能可能不可用。敏感凭据不会写入 JSON 降级文件。请在“设置 → 诊断”中检查数据库状态并备份数据后再重试。\n\n'
+          + (err instanceof Error ? err.message.slice(0, 500) : String(err).slice(0, 500)),
+      })
     }
     global.fmd.appSetting = (await initSetting()).setting
     initTheme()

@@ -1,6 +1,6 @@
 import { expect, test } from './helpers'
 
-// 播放依赖真实网络与本地取流服务（127.0.0.1:3527）。
+// 播放依赖真实网络与主进程自动启动的本地取流服务。
 // 本地验证：FMD_E2E_PLAYBACK=1 FMD_E2E_SEARCH_TEXT=周杰伦 npm run test:e2e
 const playbackEnabled = Boolean(process.env.FMD_E2E_PLAYBACK)
 const searchText = process.env.FMD_E2E_SEARCH_TEXT ?? 'Jay Chou'

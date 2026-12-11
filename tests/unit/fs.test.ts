@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { normalizeFsRequest } from '@shared/fs'
 import { runFsRequest } from '@main/modules/fs/operations'
+import { authorizePath, isPathAllowed } from '@main/modules/fs/policy'
 
 const root = mkdtempSync(path.join(tmpdir(), 'fmd-fs-test-'))
 
@@ -62,12 +63,33 @@ describe('runFsRequest', () => {
     expect(await runFsRequest({ op: 'remove', path: moved })).toEqual({ ok: true, value: null })
     expect(existsSync(moved)).toBe(false)
 
-    // 文件不存在时 remove 视为成功（与原 removeFile 行为一致）
+    // 文件不存在时 remove 视为成功
     expect(await runFsRequest({ op: 'remove', path: moved })).toEqual({ ok: true, value: null })
   })
 
   it('读取不存在的文件返回错误对象', async() => {
     const result = await runFsRequest({ op: 'read-text', path: path.join(root, 'nope.txt') })
     expect(result.ok).toBe(false)
+  })
+})
+
+describe('fs path policy', () => {
+  it('只允许白名单目录内的路径', () => {
+    const inside = path.join(root, 'inner', 'track.mp3')
+    expect(isPathAllowed(inside, [root])).toBe(true)
+    expect(isPathAllowed(path.join(root, '..', 'outside.mp3'), [root])).toBe(false)
+  })
+
+  it('用户通过对话框选择的文件会被授权', () => {
+    const picked = path.join(root, 'picked.js')
+    writeFileSync(picked, '// script')
+    expect(isPathAllowed(picked, [])).toBe(false)
+    authorizePath(picked)
+    expect(isPathAllowed(picked, [])).toBe(true)
+  })
+
+  it('拒绝通过 .. 逃逸到白名单外', () => {
+    const escaped = path.join(root, '..', 'secret.txt')
+    expect(isPathAllowed(escaped, [root])).toBe(false)
   })
 })

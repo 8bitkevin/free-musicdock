@@ -41,7 +41,9 @@ export const isWebDavUrlValid = (url: string): boolean => {
   if (!/^https?:\/\/[^\s]+$/i.test(value)) return false
   try {
     const parsed = new URL(value)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    if (parsed.protocol === 'https:') return true
+    if (parsed.protocol !== 'http:') return false
+    return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]'
   } catch {
     return false
   }

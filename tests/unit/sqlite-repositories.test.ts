@@ -247,7 +247,7 @@ describe('SyncConflictRepository', () => {
   })
 })
 
-describe('SyncOplogRepository', () => {  it('按设备分配 seq、增量读取与裁剪', async() => {
+describe('SyncOplogRepository', () => {  it('按设备分配 seq、增量读取与按确认 seq 删除', async() => {
     const entry = (id: string) => ({
       hlc: `1:0:${id}`,
       entity: 'list',
@@ -264,7 +264,7 @@ describe('SyncOplogRepository', () => {  it('按设备分配 seq、增量读取�
     expect(await repos.syncOplog.append('d2', [entry('x')])).toEqual([1])
     expect(await repos.syncOplog.latestSeq('d2')).toBe(1)
 
-    expect(await repos.syncOplog.prune('d1', 2)).toBe(2)
+    expect(await repos.syncOplog.remove('d1', [1, 2])).toBe(2)
     expect(await repos.syncOplog.count('d1')).toBe(1)
   })
 })

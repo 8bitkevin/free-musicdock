@@ -30,7 +30,10 @@ export {
   SettingsSnapshotSchema,
   SettingValueSchema,
   importMissingSettings,
+  redactSensitiveSettings,
+  SENSITIVE_SETTING_KEYS,
   type JsonValue,
+  type SecretCodec,
   type SqliteSettingsStoreOptions,
 } from './settings'
 export { createRepositories, type Repositories } from './repositories'

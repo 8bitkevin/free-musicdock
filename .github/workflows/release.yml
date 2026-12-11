@@ -17,42 +17,52 @@ permissions:
   contents: write
 
 jobs:
-  # CheckCode:
-  #   name: Lint Code
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - name: Check out git repository
-  #       uses: actions/checkout@v6
+  Quality:
+    name: Release quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v6
 
-  #     - name: Install Node.js
-  #       uses: actions/setup-node@v4
-  #       with:
-  #         node-version: 20
+      - name: Setup Node Env
+        uses: ./.github/actions/setup
 
-  #     - name: Cache file
-  #       uses: actions/cache@v4
-  #       with:
-  #         path: |
-  #           node_modules
-  #           $HOME/.cache/electron
-  #           $HOME/.cache/electron-builder
-  #           $HOME/.npm/_prebuilds
-  #         key: ${{ runner.os }}-build-caches-${{ hashFiles('**/package-lock.json') }}
-  #         restore-keys: |
-  #           ${{ runner.os }}-build-
+      - name: Lint
+        run: pnpm lint
 
-  #     - name: Install Dependencies
-  #       run: |
-  #         npm ci
+      - name: Typecheck
+        run: pnpm typecheck
 
-  #     - name: Lint src code
-  #       run: npm run lint
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Dependency audit
+        run: pnpm run audit
+
+      - name: Install Electron system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libasound2t64 || \
+            sudo apt-get install -y xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libasound2
+
+      - name: E2E tests
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" pnpm test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
 
   Windows:
     name: Windows
     runs-on: windows-latest
     environment: release
-    # needs: CheckCode
+    needs: Quality
     steps:
       - name: Check out git repository
         uses: actions/checkout@v6
@@ -74,18 +84,33 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
 
-      - name: Generate file MD5
+      - name: Generate and verify SHA-256 checksums
+        working-directory: build
         run: |
-          cd build
-          Get-FileHash *.exe,*.7z -Algorithm MD5 | Format-List
+          $files = Get-ChildItem -File *.exe,*.7z
+          $hashes = $files | Get-FileHash -Algorithm SHA256
+          $hashes | ForEach-Object { '{0}  {1}' -f $_.Hash.ToLowerInvariant(), (Split-Path $_.Path -Leaf) } | Set-Content -Path SHA256SUMS-windows -Encoding ascii
+          Get-Content SHA256SUMS-windows | ForEach-Object {
+            $parts = $_ -split '  ', 2
+            if ((Get-FileHash $parts[1] -Algorithm SHA256).Hash -ne $parts[0]) { throw "Checksum mismatch: $($parts[1])" }
+          }
+
+      - name: Upload release checksums
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: build
+        run: gh release upload "${{ github.ref_name }}" SHA256SUMS-windows --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 
   Mac:
     name: Mac
     runs-on: macos-latest
     environment: release
-    # needs: CheckCode
+    needs: Quality
     steps:
       - name: Check out git repository
         uses: actions/checkout@v6
@@ -108,9 +133,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
-      - name: Generate file MD5
+      - name: Generate and verify SHA-256 checksums
+        working-directory: build
         run: |
-          cd build
-          md5 *.dmg
+          shasum -a 256 *.dmg > SHA256SUMS-macos
+          shasum -a 256 -c SHA256SUMS-macos
+
+      - name: Upload release checksums
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: build
+        run: gh release upload "${{ github.ref_name }}" SHA256SUMS-macos --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
