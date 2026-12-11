@@ -265,7 +265,7 @@ const onError = (errorMessage) => {
 }
 
 const initEnv = (userApi) => {
-  contextBridge.exposeInMainWorld('fmd', {
+  const api = {
     EVENT_NAMES,
     request(url, options = {}, callback) {
       if (typeof callback !== 'function') return () => {}
@@ -401,7 +401,11 @@ const initEnv = (userApi) => {
     },
     version: '2.0.0',
     env: 'desktop',
-  })
+  }
+
+  contextBridge.exposeInMainWorld('fmd', api)
+  // 兼容仍使用旧全局名的自定义源脚本
+  contextBridge.exposeInMainWorld('lx', api)
 
   contextBridge.exposeInMainWorld('__fmd_init_error_handler__', {
     sendError(errorMessage) {

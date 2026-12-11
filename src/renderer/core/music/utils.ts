@@ -18,6 +18,15 @@ const getOtherSourcePromises = new Map()
 const otherSourceCache = new Map<FMD.Music.MusicInfo | FMD.Download.ListItem, FMD.Music.MusicInfoOnline[]>()
 export const existTimeExp = /\[\d{1,2}:.*\d{1,4}\]/
 
+// 兼容旧自定义源脚本返回的 lxlyric 字段
+const normalizeLegacyLyricInfo = (lyricInfo: FMD.Music.LyricInfo): FMD.Music.LyricInfo => {
+  const legacy = lyricInfo as FMD.Music.LyricInfo & { lxlyric?: string | null }
+  if (lyricInfo.fmdlyric == null && legacy.lxlyric != null) {
+    return { ...lyricInfo, fmdlyric: legacy.lxlyric }
+  }
+  return lyricInfo
+}
+
 export const getOtherSource = async(musicInfo: FMD.Music.MusicInfo | FMD.Download.ListItem, isRefresh = false): Promise<FMD.Music.MusicInfoOnline[]> => {
   // if (!isRefresh && musicInfo.id) {
   //   const cachedInfo = await getOtherSourceFromStore(musicInfo.id)
@@ -198,7 +207,7 @@ export const getOnlineOtherSourceLyricByLocal = async(musicInfo: FMD.Music.Music
   }
 
   return reqPromise.then((lyricInfo: FMD.Music.LyricInfo) => {
-    return { lyricInfo, isFromCache: false }
+    return { lyricInfo: normalizeLegacyLyricInfo(lyricInfo), isFromCache: false }
   })
 }
 
@@ -462,7 +471,8 @@ export const getOnlineOtherSourceLyricInfo = async({ musicInfos, onToggleSource,
   }
   // retryedSource.includes(musicInfo.source)
    
-  return reqPromise.then((lyricInfo: FMD.Music.LyricInfo) => {
+  return reqPromise.then((rawLyricInfo: FMD.Music.LyricInfo) => {
+    const lyricInfo = normalizeLegacyLyricInfo(rawLyricInfo)
     return existTimeExp.test(lyricInfo.lyric) ? {
       lyricInfo,
       musicInfo,
@@ -495,7 +505,8 @@ export const handleGetOnlineLyricInfo = async({ musicInfo, onToggleSource, isRef
     reqPromise = Promise.reject(err)
   }
    
-  return reqPromise.then((lyricInfo: FMD.Music.LyricInfo) => {
+  return reqPromise.then((rawLyricInfo: FMD.Music.LyricInfo) => {
+    const lyricInfo = normalizeLegacyLyricInfo(rawLyricInfo)
     return existTimeExp.test(lyricInfo.lyric) ? {
       musicInfo,
       lyricInfo,

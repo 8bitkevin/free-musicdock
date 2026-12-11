@@ -29,12 +29,13 @@ const buildUserApiScript = (port: number): string => `/*
  * @version 1.0.0
  * @network 127.0.0.1
  */
-fmd.send(fmd.EVENT_NAMES.inited, {
+if (!lx || !fmd) throw new Error('user api globals missing')
+lx.send(lx.EVENT_NAMES.inited, {
   sources: {
     kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k'] },
   },
 })
-fmd.request('http://example.com/blocked', {}, (err) => {
+lx.request('http://example.com/blocked', {}, (err) => {
   const blocked = err ? err.message : 'no-error'
   fmd.request('http://127.0.0.1:${port}/ok', {}, (err2, resp, body) => {
     window.__fmdUserApiResult = {
