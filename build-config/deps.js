@@ -41,8 +41,8 @@ const replaceSqliteLib = async(arch) => {
   }
   console.log(filePath)
   const targetPath = path.join(__dirname, '../node_modules/better-sqlite3/build/Release/better_sqlite3.node')
-  await fs.promises.unlink(targetPath).catch(_ => _)
-  await fs.promises.copyFile(filePath, targetPath)
+  const data = await fs.promises.readFile(filePath)
+  await fs.promises.writeFile(targetPath, data)
 }
 exports.copyLib = async(arch = process.arch, replaceLocal = false) => {
   if (process.platform === 'linux' || replaceLocal) {
