@@ -1,3 +1,4 @@
+import registerLocalApi from './localApi'
 import registerHttp from './http'
 import registerCodec from './codec'
 import registerFs from './fs'
@@ -17,6 +18,7 @@ import registerWebDavSync from './webdavSync'
 let isRegistered = false
 export default () => {
   if (isRegistered) return
+  registerLocalApi()
   registerHttp()
   registerCodec()
   registerFs()
