@@ -404,8 +404,6 @@ const initEnv = (userApi) => {
   }
 
   contextBridge.exposeInMainWorld('fmd', api)
-  // 兼容仍使用旧全局名的自定义源脚本
-  contextBridge.exposeInMainWorld('lx', api)
 
   contextBridge.exposeInMainWorld('__fmd_init_error_handler__', {
     sendError(errorMessage) {

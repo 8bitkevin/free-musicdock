@@ -82,7 +82,7 @@ pnpm test:e2e
 
 ## 当前阶段
 
-**v0.1.0 基线维护中**：核心架构、SQLite v3、Liquid Glass、WebDAV 同步、诊断与本地开放 API 已落地。351 例单测，e2e 35 passed / 1 skipped。发布链路尚未完成：macOS 签名与公证待 Developer ID 凭据，Windows 签名暂时搁置，自动更新待接入下载与安装。Windows 性能基线与切歌耗时待补。自定义源脚本使用 `fmd` API，旧 `lx` 全局保留兼容。歌词窗口使用独立的 Node 配置。
+**v0.1.0 基线维护中**：核心架构、SQLite v3、Liquid Glass、WebDAV 同步、诊断与本地开放 API 已落地。351 例单测，e2e 35 passed / 1 skipped。发布链路尚未完成：macOS 签名与公证待 Developer ID 凭据，Windows 签名暂时搁置，自动更新待接入下载与安装。Windows 性能基线与切歌耗时待补。自定义源脚本使用 `fmd` API，旧 `lx` 脚本需迁移。歌词窗口使用独立的 Node 配置。
 
 ## 文档维护
 

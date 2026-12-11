@@ -17,7 +17,7 @@
 
 ## 自定义源脚本需要改吗？
 
-不需要修改。自定义源脚本运行时同时提供 `fmd` 与兼容别名 `lx`（例如 `lx.request`、`lx.send`、`lx.EVENT_NAMES` 仍可用），新脚本建议使用 `fmd`。导出的配置文件扩展名为 `.fmdmc`。
+需要修改。自定义源脚本运行时全局对象为 `fmd`（例如 `fmd.request`、`fmd.send`、`fmd.EVENT_NAMES`），旧脚本需要把 `lx` 改为 `fmd` 后再导入。导出的配置文件扩展名为 `.fmdmc`。
 
 ## 如何导入歌单？
 
