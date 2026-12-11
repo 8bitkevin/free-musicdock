@@ -32,7 +32,13 @@ const replaceSqliteLib = async(arch) => {
   // console.log(await fs.readdir(path.join(context.appOutDir, './resources/')))
   // if (context.electronPlatformName != 'linux' || context.arch != Arch.arm64) return
   console.log('replace sqlite lib...')
-  const filePath = path.join(__dirname, `./lib/better_sqlite3_${process.platform}-${arch}.node`)
+  const bundledPath = path.join(__dirname, `./lib/better_sqlite3_${process.platform}-${arch}.node`)
+  const prebuildPath = path.join(__dirname, `../node_modules/better-sqlite3/prebuilds/${process.platform}-${arch}.node`)
+  const filePath = fs.existsSync(bundledPath) ? bundledPath : prebuildPath
+  if (!fs.existsSync(filePath)) {
+    console.warn(`better-sqlite3 binary not found for ${process.platform}-${arch}, skip replace`)
+    return
+  }
   console.log(filePath)
   const targetPath = path.join(__dirname, '../node_modules/better-sqlite3/build/Release/better_sqlite3.node')
   await fs.promises.unlink(targetPath).catch(_ => _)
