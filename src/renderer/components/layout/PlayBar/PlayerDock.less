@@ -1,0 +1,301 @@
+.player-dock {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(270px, 1.15fr) minmax(190px, 1fr);
+  align-items: center;
+  gap: 18px;
+  box-sizing: border-box;
+  height: 84px;
+  padding: 12px 16px;
+  overflow: hidden;
+  border-radius: var(--fmd-radius-lg);
+  color: var(--fmd-foreground);
+}
+
+.player-dock > *:not(.player-dock__cover-bg) {
+  position: relative;
+  z-index: 1;
+}
+
+.player-dock__cover-bg {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  opacity: 0.09;
+  pointer-events: none;
+}
+
+.player-dock__track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.player-dock__cover {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--fmd-edge);
+  border-radius: var(--fmd-radius-md);
+  background: var(--fmd-selection);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.32),
+    0 8px 20px var(--fmd-shadow);
+  cursor: pointer;
+  transition: transform 280ms var(--fmd-spring), box-shadow 200ms var(--fmd-ease);
+
+  &:hover {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      0 10px 26px var(--fmd-shadow);
+    transform: rotate(-2deg) scale(1.045);
+  }
+
+  &:active { transform: scale(0.94); }
+  &:focus-visible { outline: 2px solid var(--fmd-accent); outline-offset: 3px; }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.player-dock__empty-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--fmd-accent) 64%, #fff), var(--fmd-accent));
+  opacity: 0.86;
+
+  i {
+    width: 3px;
+    border-radius: 3px;
+    background: #fff;
+  }
+  i:nth-child(1) { height: 10px; }
+  i:nth-child(2) { height: 25px; }
+  i:nth-child(3) { height: 16px; }
+  i:nth-child(4) { height: 30px; }
+}
+
+.player-dock__info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.player-dock__title {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--fmd-foreground);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus-visible { outline: 2px solid var(--fmd-accent); outline-offset: 3px; }
+}
+
+.player-dock__status {
+  overflow: hidden;
+  color: var(--fmd-muted);
+  font-size: 10px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-dock__center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.player-dock__transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 48px;
+}
+
+.player-dock__transport-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fmd-muted);
+  cursor: pointer;
+  transition:
+    color 160ms var(--fmd-ease),
+    transform 200ms var(--fmd-ease);
+
+  svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+  }
+
+  &:hover { color: var(--fmd-foreground); }
+  &:active { transform: scale(0.92); }
+  &:focus-visible { outline: 2px solid var(--fmd-accent); outline-offset: 2px; }
+}
+
+/* Apple Music 式：纯字形播放按钮，无底色/渐变/光环 */
+.player-dock__transport-btn--main {
+  width: 44px;
+  height: 44px;
+  color: var(--fmd-foreground);
+
+  svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  &:hover {
+    background: transparent;
+    color: color-mix(in srgb, var(--fmd-foreground) 78%, transparent);
+  }
+}
+
+.player-dock__timeline {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  color: var(--fmd-muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+
+  :deep(.player-dock__progress) {
+    flex: auto;
+    height: 3px;
+    min-width: 40px;
+    border-radius: var(--fmd-radius-pill);
+  }
+}
+
+.player-dock__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+
+  :deep(> div) {
+    gap: 4px;
+    padding: 0;
+  }
+
+  :deep(button) {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--fmd-muted);
+    opacity: 0.78;
+    transition:
+      color 160ms var(--fmd-ease),
+      background-color 160ms var(--fmd-ease),
+      opacity 160ms var(--fmd-ease),
+      transform 200ms var(--fmd-ease);
+  }
+
+  :deep(.glass-button--icon.glass-button--sm) {
+    width: 36px;
+    height: 36px;
+  }
+
+  :deep(button:hover) {
+    background: var(--fmd-selection);
+    color: var(--fmd-foreground);
+    opacity: 1;
+  }
+
+  :deep(button:active) {
+    transform: scale(0.94);
+  }
+
+  :deep(button:focus-visible) {
+    outline: 2px solid var(--fmd-accent);
+    outline-offset: 2px;
+  }
+
+  :deep(svg) {
+    max-width: 22px;
+    max-height: 22px;
+  }
+}
+
+.player-dock--full {
+  padding-top: 16px;
+
+  .player-dock__center { position: static; }
+
+  .player-dock__timeline {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+
+    > span { display: none; }
+    :deep(.player-dock__progress) { height: 2px; border-radius: 0; }
+  }
+}
+
+.player-dock--mini {
+  .player-dock__transport { gap: 8px; }
+  .player-dock__timeline {
+    gap: 5px;
+
+    > span { font-size: 8px; }
+  }
+}
+
+@media (max-width: 960px) {
+  .player-dock {
+    grid-template-columns: minmax(120px, 0.85fr) minmax(220px, 1.2fr) minmax(140px, 0.85fr);
+    gap: 10px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+  .player-dock__actions { gap: 2px; }
+  .player-dock__status { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-dock__cover,
+  .player-dock__transport-btn,
+  .player-dock__transport-btn--main,
+  .player-dock__actions :deep(button) { transition: none; }
+}

@@ -1,0 +1,10 @@
+nodeLinker: hoisted
+
+allowBuilds:
+  bufferutil: true
+  core-js: true
+  electron-winstaller: true
+  utf-8-validate: true
+
+minimumReleaseAgeExclude:
+  - vite@8.4.2

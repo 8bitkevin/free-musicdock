@@ -1,0 +1,551 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Free MusicDock Open API",
+    "version": "1.0.0",
+    "description": "本地播放器控制与状态读取 API。规范路径为 /v1/*；不带前缀的根路径作为兼容别名保留。服务默认仅监听 127.0.0.1。"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:23330",
+      "description": "本机默认地址；端口可在设置中修改"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque",
+        "description": "控制 token 拥有 read + control；只读 token 仅拥有 read。也支持 ?token= 或 ?access_token= 查询参数。"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "examples": ["Unauthorized", "Forbidden", "Invalid offset", "Too many requests"]
+          }
+        }
+      },
+      "Ok": {
+        "type": "object",
+        "required": ["ok"],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "duplicate": {
+            "type": "boolean",
+            "description": "使用相同 requestId 重复提交时为 true"
+          }
+        }
+      },
+      "PlayerStatus": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["playing", "paused", "error", "stoped"]
+          },
+          "name": { "type": "string" },
+          "singer": { "type": "string" },
+          "albumName": { "type": "string" },
+          "picUrl": { "type": "string" },
+          "progress": { "type": "number" },
+          "duration": { "type": "number" },
+          "playbackRate": { "type": "number" },
+          "lyricLineText": { "type": "string" },
+          "lyricLineAllText": { "type": "string" },
+          "lyric": { "type": "string" },
+          "tlyric": { "type": "string" },
+          "rlyric": { "type": "string" },
+          "fmdlyric": { "type": "string" },
+          "collect": { "type": "boolean" },
+          "volume": { "type": "number", "minimum": 0, "maximum": 100 },
+          "mute": { "type": "boolean" }
+        }
+      },
+      "LyricAll": {
+        "type": "object",
+        "properties": {
+          "lyric": { "type": "string" },
+          "tlyric": { "type": "string" },
+          "rlyric": { "type": "string" },
+          "fmdlyric": { "type": "string" }
+        }
+      },
+      "SeekRequest": {
+        "type": "object",
+        "required": ["offset"],
+        "properties": {
+          "offset": {
+            "type": "number",
+            "minimum": 0,
+            "description": "目标秒数，不得超过当前歌曲时长"
+          },
+          "requestId": { "type": "string" }
+        }
+      },
+      "VolumeRequest": {
+        "type": "object",
+        "required": ["volume"],
+        "properties": {
+          "volume": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "requestId": { "type": "string" }
+        }
+      },
+      "MuteRequest": {
+        "type": "object",
+        "required": ["mute"],
+        "properties": {
+          "mute": { "type": "boolean" },
+          "requestId": { "type": "string" }
+        }
+      },
+      "RequestId": {
+        "type": "object",
+        "properties": {
+          "requestId": { "type": "string" }
+        }
+      }
+    },
+    "parameters": {
+      "Filter": {
+        "name": "filter",
+        "in": "query",
+        "required": false,
+        "description": "逗号分隔的状态字段；无效字段会被忽略，全部无效时回退默认字段。",
+        "schema": {
+          "type": "string",
+          "examples": ["status,name,singer,progress,duration"]
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "缺少或 token 无效",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "scope 不足或 CORS 来源被拒绝",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "路径不存在",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "方法不匹配；响应带 Allow 头",
+        "headers": {
+          "Allow": {
+            "schema": { "type": "string" }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "超过每分钟 120 次；响应带 Retry-After 头",
+        "headers": {
+          "Retry-After": {
+            "schema": { "type": "integer" }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "参数缺失、越界或请求体过大",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/v1/status": {
+      "get": {
+        "summary": "读取播放器状态",
+        "operationId": "getStatus",
+        "tags": ["read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/Filter" }
+        ],
+        "responses": {
+          "200": {
+            "description": "状态字段子集",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlayerStatus" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/lyric": {
+      "get": {
+        "summary": "读取当前歌词纯文本",
+        "operationId": "getLyric",
+        "tags": ["read"],
+        "responses": {
+          "200": {
+            "description": "歌词文本",
+            "content": {
+              "text/plain": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/lyric-all": {
+      "get": {
+        "summary": "读取全部歌词格式",
+        "operationId": "getLyricAll",
+        "tags": ["read"],
+        "responses": {
+          "200": {
+            "description": "原始、翻译、罗马音与逐字歌词",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LyricAll" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/subscribe-player-status": {
+      "get": {
+        "summary": "订阅播放器状态变化（SSE）",
+        "operationId": "subscribePlayerStatus",
+        "tags": ["read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/Filter" }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/event-stream；event 名为状态字段，data 为 JSON 值",
+            "content": {
+              "text/event-stream": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/play": {
+      "post": {
+        "summary": "播放",
+        "operationId": "play",
+        "tags": ["control"],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RequestId" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ok" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/pause": {
+      "post": {
+        "summary": "暂停",
+        "operationId": "pause",
+        "tags": ["control"],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RequestId" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ok" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/skip-next": {
+      "post": {
+        "summary": "下一首",
+        "operationId": "skipNext",
+        "tags": ["control"],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RequestId" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ok" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/skip-prev": {
+      "post": {
+        "summary": "上一首",
+        "operationId": "skipPrev",
+        "tags": ["control"],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RequestId" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ok" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/collect": {
+      "post": {
+        "summary": "收藏当前歌曲",
+        "operationId": "collect",
+        "tags": ["control"],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RequestId" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ok" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/uncollect": {
+      "post": {
+        "summary": "取消收藏当前歌曲",
+        "operationId": "uncollect",
+        "tags": ["control"],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RequestId" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ok" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/seek": {
+      "post": {
+        "summary": "跳转到指定秒数",
+        "operationId": "seek",
+        "tags": ["control"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SeekRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ok" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/volume": {
+      "post": {
+        "summary": "设置音量",
+        "operationId": "setVolume",
+        "tags": ["control"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/VolumeRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ok" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/mute": {
+      "post": {
+        "summary": "设置静音",
+        "operationId": "setMute",
+        "tags": ["control"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MuteRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ok" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    }
+  }
+}

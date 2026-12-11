@@ -1,0 +1,168 @@
+<template>
+  <div :class="$style.container">
+    <GlassSurface :class="[$style.header, 'fmd-page-toolbar']" radius="lg" padding="sm">
+      <div :class="$style.left">
+        <tag-list :source="source" :tag-id="tagId" :sort-id="sortId" />
+        <sort-tab :source="source" :tag-id="tagId" :sort-id="sortId" />
+      </div>
+      <GlassButton variant="ghost" size="sm" @click="visibleOpenSongListModal = true">{{ $t('songlist__import_input_show_btn') }}</GlassButton>
+      <GlassSegmented
+        :class="$style.select"
+        :items="sourceItems"
+        :value="source"
+        :aria-label="$t('songlist__source')"
+        @update:value="handleToggleSource"
+      />
+    </GlassSurface>
+    <list-view :source="source" :tag-id="tagId" :sort-id="sortId" :page="page" />
+    <open-list-modal v-model="visibleOpenSongListModal" :source-list="sourceList" />
+  </div>
+</template>
+
+<script lang="ts">
+import { computed, ref } from '@common/utils/vueTools'
+import { getSongListSetting, setSongListSetting } from '@renderer/utils/data'
+import TagList from './components/TagList.vue'
+import SortTab from './components/SortTab.vue'
+import OpenListModal from './components/OpenListModal.vue'
+import ListView from './ListView.vue'
+import { sources, listInfo, isVisibleListDetail } from '@renderer/store/songList/state'
+import { sourceNames } from '@renderer/store'
+import { useRoute, useRouter } from '@common/utils/vueRouter'
+import GlassButton from '@renderer/components/glass/GlassButton.vue'
+import GlassSegmented from '@renderer/components/glass/GlassSegmented.vue'
+import GlassSurface from '@renderer/components/glass/GlassSurface.vue'
+
+const source = ref<FMD.OnlineSource>('kw')
+const tagId = ref<string>('')
+const sortId = ref<string>('')
+const page = ref<number>(1)
+
+
+interface Query {
+  source?: string
+  tagId?: string
+  sortId?: string
+  page?: string
+}
+
+const verifyQueryParams = async function(this: void, to: { query: Query, path: string }, from: { query: Query, path: string }, next: (route?: { path: string, query: Query }) => void) {
+  let _source = to.query.source
+  let _tagId = to.query.tagId
+  let _sortId = to.query.sortId
+  let _page: string | undefined = to.query.page
+
+  if (isVisibleListDetail.value) {
+    next({ path: '/songList/detail', query: {} })
+    return
+  } else if (_source == null) {
+    if (listInfo.key) {
+      _source = listInfo.source
+      _tagId = listInfo.tagId
+      _sortId = listInfo.sortId
+      _page = listInfo.page.toString()
+    } else {
+      const setting = await getSongListSetting()
+      _source = setting.source
+      _tagId = setting.tagId
+      _sortId = setting.sortId
+      _page = '1'
+    }
+
+    next({
+      path: to.path,
+      query: { ...to.query, source: _source, tagId: _tagId, sortId: _sortId, page: _page },
+    })
+    return
+  }
+  next()
+  source.value = _source as FMD.OnlineSource
+  tagId.value = _tagId ?? ''
+  sortId.value = _sortId ?? ''
+  page.value = _page ? parseInt(_page) : 1
+  void setSongListSetting({ source: _source, tagId: _tagId, sortId: _sortId })
+}
+
+
+export default {
+  components: {
+    TagList,
+    SortTab,
+    ListView,
+    OpenListModal,
+    GlassButton,
+    GlassSegmented,
+    GlassSurface,
+  },
+  beforeRouteEnter: verifyQueryParams,
+  beforeRouteUpdate: verifyQueryParams,
+  setup() {
+    const visibleOpenSongListModal = ref(false)
+
+    const sourceList = computed(() => {
+      return sources.map(s => ({ id: s, name: sourceNames.value[s] }))
+    })
+    const sourceItems = computed(() => sourceList.value.map(item => ({
+      value: item.id,
+      label: item.name ?? item.id,
+    })))
+    const router = useRouter()
+    const route = useRoute()
+    const handleToggleSource = (id: string) => {
+      if (id == source.value) return
+      void router.replace({
+        path: route.path,
+        query: {
+          source: id,
+          tagId: '',
+        },
+      })
+    }
+
+    return {
+      source,
+      tagId,
+      sortId,
+      page,
+      sourceList,
+      sourceItems,
+      handleToggleSource,
+      visibleOpenSongListModal,
+    }
+  },
+}
+</script>
+
+<style lang="less" module>
+@import '@renderer/assets/styles/layout.less';
+
+.container {
+  height: 100%;
+  display: flex;
+  flex-flow: column nowrap;
+  position: relative;
+  padding-bottom: 12px;
+}
+.header {
+  flex: none;
+  width: 100%;
+  display: flex;
+  flex-flow: row nowrap;
+  // padding-right: 5px;
+  // box-sizing: border-box;
+  padding-bottom: 5px;
+}
+.left {
+  flex: auto;
+  display: flex;
+  flex-flow: row nowrap;
+}
+
+.select {
+  font-size: 12px;
+  width: auto;
+  flex: none;
+  padding: 0 5px;
+}
+
+</style>

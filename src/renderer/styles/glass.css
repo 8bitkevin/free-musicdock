@@ -1,0 +1,168 @@
+/*
+ * Free MusicDock Liquid Glass tokens 与基础材质。
+ * 视觉语言参考 bilalgursen/liquid-glass；Vue 实现不依赖 React/WebGL。
+ */
+
+:root {
+  --fmd-glass-fill: rgb(255 255 255 / 0.58);
+  --fmd-glass-clear: rgb(255 255 255 / 0.16);
+  --fmd-glass-active: rgb(255 255 255 / 0.78);
+  --fmd-surface-solid: #f5f5f7;
+  --fmd-edge: rgb(255 255 255 / 0.72);
+  --fmd-edge-dark: rgb(30 41 59 / 0.09);
+  --fmd-shadow: rgb(38 45 78 / 0.13);
+  --fmd-foreground: rgb(24 27 42 / 0.94);
+  --fmd-muted: rgb(53 58 78 / 0.76);
+  --fmd-accent: var(--color-primary, #7367f0);
+  --fmd-on: #34c759;
+  --fmd-destructive: #ff383c;
+  --fmd-selection: rgb(24 27 42 / 0.08);
+  --fmd-panel: rgb(255 255 255 / 0.34);
+  --fmd-panel-hover: rgb(255 255 255 / 0.52);
+  --fmd-app-bg: #edf0f7;
+  --fmd-aurora-a: color-mix(in srgb, var(--fmd-accent) 52%, #9a8cff);
+  --fmd-aurora-b: #77d6ed;
+  --fmd-aurora-c: #f3b8d2;
+  --fmd-pointer-x: 50%;
+  --fmd-pointer-y: 0%;
+
+  --fmd-blur: 22px;
+  --fmd-saturate: 1.65;
+  --fmd-brightness: 1.04;
+  --fmd-rim-shine: 0.65;
+
+  --fmd-radius-sm: 10px;
+  --fmd-radius-md: 16px;
+  --fmd-radius-lg: 24px;
+  --fmd-radius-pill: 999px;
+  --fmd-ease: cubic-bezier(0.22, 0.68, 0, 1.01);
+  --fmd-spring: cubic-bezier(0.2, 0.9, 0.25, 1.18);
+
+  --fmd-control-sm: 28px;
+  --fmd-control-md: 32px;
+  --fmd-control-lg: 40px;
+}
+
+[data-theme='dark'] {
+  --fmd-glass-fill: rgb(27 29 44 / 0.64);
+  --fmd-glass-clear: rgb(255 255 255 / 0.09);
+  --fmd-glass-active: rgb(54 56 76 / 0.76);
+  --fmd-surface-solid: #1c1c1e;
+  --fmd-edge: rgb(255 255 255 / 0.2);
+  --fmd-edge-dark: rgb(0 0 0 / 0.28);
+  --fmd-shadow: rgb(0 0 0 / 0.42);
+  --fmd-foreground: rgb(248 249 255 / 0.96);
+  --fmd-muted: rgb(220 223 241 / 0.68);
+  --fmd-on: #30d158;
+  --fmd-destructive: #ff4245;
+  --fmd-selection: rgb(255 255 255 / 0.09);
+  --fmd-panel: rgb(19 21 34 / 0.46);
+  --fmd-panel-hover: rgb(38 40 58 / 0.6);
+  --fmd-app-bg: #0d0f19;
+  --fmd-aurora-a: #6557c8;
+  --fmd-aurora-b: #246b84;
+  --fmd-aurora-c: #693c64;
+}
+
+.fmd-glass {
+  position: relative;
+  border-radius: var(--fmd-radius-md);
+  background-color: var(--fmd-glass-fill);
+  -webkit-backdrop-filter: blur(var(--fmd-blur)) brightness(var(--fmd-brightness)) saturate(var(--fmd-saturate));
+  backdrop-filter: blur(var(--fmd-blur)) brightness(var(--fmd-brightness)) saturate(var(--fmd-saturate));
+  box-shadow:
+    inset 0 0 0 1px var(--fmd-edge),
+    inset 0 1px 0 rgb(255 255 255 / var(--fmd-rim-shine)),
+    0 10px 30px var(--fmd-shadow);
+  color: var(--fmd-foreground);
+  contain: paint;
+}
+
+/* 镜面顶部高光与随指针流动的折射光，不改变布局与命中区域。 */
+.fmd-glass::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      140% 100% at var(--fmd-pointer-x) var(--fmd-pointer-y),
+      rgb(255 255 255 / 0.24) 0%,
+      rgb(255 255 255 / 0.06) 34%,
+      transparent 66%
+    );
+  content: '';
+  opacity: 0.66;
+  pointer-events: none;
+  transition: opacity 220ms var(--fmd-ease);
+}
+
+.fmd-glass::after {
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: linear-gradient(145deg, rgb(255 255 255 / 0.15), transparent 28%, transparent 72%, rgb(255 255 255 / 0.06));
+  content: '';
+  pointer-events: none;
+}
+
+.fmd-glass--clear {
+  background-color: var(--fmd-glass-clear);
+}
+
+.fmd-glass--active {
+  background-color: var(--fmd-glass-active);
+}
+
+.fmd-radius-sm { border-radius: var(--fmd-radius-sm); }
+.fmd-radius-md { border-radius: var(--fmd-radius-md); }
+.fmd-radius-lg { border-radius: var(--fmd-radius-lg); }
+.fmd-radius-pill { border-radius: var(--fmd-radius-pill); }
+
+.fmd-glass:focus-visible,
+.fmd-focusable:focus-visible {
+  outline: 2px solid var(--fmd-accent);
+  outline-offset: 3px;
+}
+
+@supports (corner-shape: squircle) {
+  .fmd-glass { corner-shape: squircle; }
+}
+
+html.disableTransparent .fmd-glass:not(.glass-button--primary, .glass-button--destructive, .glass-button--ghost) {
+  background-color: var(--fmd-surface-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html.disableTransparent .fmd-glass::before,
+html.disableTransparent .fmd-glass::after {
+  display: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .fmd-glass:not(.glass-button--primary, .glass-button--destructive, .glass-button--ghost) {
+    background-color: var(--fmd-surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .fmd-glass::before,
+  .fmd-glass::after {
+    display: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .fmd-glass {
+    box-shadow:
+      inset 0 0 0 1px var(--fmd-foreground),
+      0 1px 3px var(--fmd-shadow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fmd-glass,
+  .fmd-glass::before {
+    transition: none;
+  }
+}

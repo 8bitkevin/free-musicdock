@@ -1,0 +1,294 @@
+/* 应用级 Liquid Glass 布局：玻璃只用于控件与悬浮区域，内容面板保持轻盈。 */
+
+:root {
+  --color-main-background: transparent;
+  --color-app-background: transparent;
+  --color-nav-font: var(--fmd-muted);
+  --color-button-font: var(--fmd-foreground);
+  --color-primary-background-hover: var(--fmd-selection);
+  --color-primary-background-active: color-mix(in srgb, var(--fmd-accent) 18%, transparent);
+  --color-list-header-border-bottom: 1px solid var(--fmd-edge-dark);
+}
+
+[data-theme='dark'] {
+  --color-content-background: var(--fmd-app-bg);
+  --color-font: var(--fmd-foreground);
+  --color-font-label: var(--fmd-muted);
+  --color-450: var(--fmd-muted);
+  --color-550: var(--fmd-muted);
+  --color-850: var(--fmd-foreground);
+  --color-button-background: var(--fmd-selection);
+  --color-button-background-hover: var(--fmd-panel-hover);
+  --color-button-background-active: var(--fmd-glass-active);
+}
+
+#root {
+  background-color: var(--fmd-app-bg);
+  color: var(--fmd-foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#container {
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--fmd-app-bg);
+}
+
+#container::before {
+  position: absolute;
+  z-index: 0;
+  inset: -18%;
+  background:
+    radial-gradient(ellipse at 16% 12%, color-mix(in srgb, var(--fmd-aurora-a) 38%, transparent) 0%, transparent 38%),
+    radial-gradient(ellipse at 82% 4%, color-mix(in srgb, var(--fmd-aurora-b) 34%, transparent) 0%, transparent 34%),
+    radial-gradient(ellipse at 68% 86%, color-mix(in srgb, var(--fmd-aurora-c) 26%, transparent) 0%, transparent 36%),
+    radial-gradient(ellipse at 8% 92%, color-mix(in srgb, var(--fmd-aurora-a) 20%, transparent) 0%, transparent 30%);
+  content: '';
+  pointer-events: none;
+  animation: fmd-ambient-drift 20s ease-in-out infinite alternate;
+}
+
+#container::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / 0.3) 0.6px, transparent 0.6px);
+  background-size: 5px 5px;
+  content: '';
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+#left,
+#right {
+  position: relative;
+  z-index: 1;
+}
+
+#left {
+  width: 102px;
+}
+
+#right {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#toolbar {
+  height: 78px;
+  padding: 0 22px;
+}
+
+#view {
+  margin: 0 16px;
+  border-radius: var(--fmd-radius-lg);
+}
+
+#player {
+  height: 84px;
+  margin: 12px 16px 14px;
+}
+
+/* 亮色面板上整块封面着色会发灰发脏，播放框保持与内容面板一致的底色；暗色模式保留氛围色。 */
+[data-theme='light'] .player-dock__cover-bg {
+  opacity: 0;
+}
+
+.fmd-page-toolbar {
+  flex: none;
+  margin: 0 0 14px;
+  padding: 0 2px !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+.fmd-page-toolbar::before,
+.fmd-page-toolbar::after,
+.fmd-subsidebar::before,
+.fmd-subsidebar::after {
+  display: none;
+}
+
+.fmd-content-panel {
+  border: 0;
+  border-radius: var(--fmd-radius-lg);
+  background: var(--fmd-panel);
+  box-shadow: 0 16px 48px rgb(30 35 60 / 0.05);
+  overflow: hidden;
+  animation: fmd-panel-arrive 420ms var(--fmd-ease) both;
+}
+
+.fmd-subsidebar {
+  border-radius: var(--fmd-radius-lg) !important;
+  background-color: var(--fmd-panel) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+
+.fmd-content-panel .thead {
+  margin: 0 14px;
+  padding-right: 0;
+  border-bottom: 1px solid var(--fmd-edge-dark);
+  background: transparent;
+}
+
+.fmd-content-panel table th {
+  height: 44px;
+  color: var(--fmd-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 44px;
+  text-transform: uppercase;
+}
+
+.fmd-content-panel .list .list-item {
+  border-radius: var(--fmd-radius-sm);
+  color: var(--fmd-foreground);
+  transition:
+    background-color 180ms var(--fmd-ease),
+    color 180ms var(--fmd-ease),
+    transform 180ms var(--fmd-ease);
+}
+
+.fmd-content-panel .list .list-item:hover {
+  background: var(--fmd-selection);
+}
+
+.fmd-content-panel .list .list-item.active,
+.fmd-content-panel .list .list-item.selected {
+  background: color-mix(in srgb, var(--fmd-accent) 14%, transparent);
+  color: var(--fmd-foreground);
+}
+
+.fmd-content-panel .list .list-item.active {
+  box-shadow: inset 2px 0 0 var(--fmd-accent);
+}
+
+.fmd-content-panel .list .list-item-cell {
+  font-size: 12px;
+}
+
+.fmd-content-panel .badge {
+  padding: 3px 6px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: var(--fmd-radius-pill);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 9px;
+}
+
+.fmd-settings-panel {
+  border: 0;
+  border-radius: var(--fmd-radius-lg);
+  background: var(--fmd-panel);
+  box-shadow: none;
+}
+
+.fmd-settings-panel dt {
+  margin: 28px 12px 12px;
+  padding: 0 4px;
+  border: 0;
+  color: var(--fmd-foreground);
+  font-size: 19px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+
+.fmd-settings-panel dt:first-child {
+  margin-top: 12px;
+}
+
+.fmd-settings-panel dd {
+  margin: 0 12px 12px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: var(--fmd-radius-md);
+  background: color-mix(in srgb, var(--fmd-panel-hover) 68%, transparent);
+}
+
+.fmd-settings-panel h3 {
+  margin: 20px 4px 12px;
+  color: var(--fmd-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.fmd-settings-panel .p {
+  min-height: 32px;
+  padding: 6px 0;
+  line-height: 1.5;
+}
+
+.scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--fmd-radius-pill);
+  background: color-mix(in srgb, var(--fmd-muted) 42%, transparent);
+}
+
+.scroll::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fmd-accent) 60%, transparent);
+}
+
+.glass-dialog,
+.glass-sheet {
+  --fmd-blur: 28px;
+}
+
+.glass-dialog::backdrop,
+.glass-sheet::backdrop {
+  background: rgb(8 10 20 / 0.38);
+  -webkit-backdrop-filter: blur(8px) saturate(0.8);
+  backdrop-filter: blur(8px) saturate(0.8);
+}
+
+@keyframes fmd-ambient-drift {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+  to { transform: translate3d(1.5%, 1%, 0) scale(1.035); }
+}
+
+@keyframes fmd-panel-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 960px) {
+  #left { width: 82px; }
+  #toolbar { padding: 0 16px; }
+  #view { margin: 0 10px; }
+  #player { margin: 10px 10px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #container::before,
+  .fmd-content-panel {
+    animation: none;
+  }
+}
+
+html.disableTransparent #container::before,
+html.disableTransparent #container::after {
+  animation: none;
+  opacity: 0.08;
+}
+
+html.disableTransparent .fmd-content-panel,
+html.disableTransparent .fmd-settings-panel {
+  background: var(--fmd-surface-solid);
+}

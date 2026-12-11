@@ -1,0 +1,137 @@
+name: Build Beta
+
+on:
+  push:
+    branches:
+      - beta
+
+env:
+  IS_CI: 'true'
+
+jobs:
+  # CheckCode:
+  #   name: Lint Code
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - name: Check out git repository
+  #       uses: actions/checkout@v6
+
+  #     - name: Install Node.js
+  #       uses: actions/setup-node@v4
+  #       with:
+  #         node-version: 20
+
+  #     - name: Cache file
+  #       uses: actions/cache@v4
+  #       with:
+  #         path: |
+  #           node_modules
+  #           $HOME/.cache/electron
+  #           $HOME/.cache/electron-builder
+  #           $HOME/.npm/_prebuilds
+  #         key: ${{ runner.os }}-build-caches-${{ hashFiles('**/package-lock.json') }}
+  #         restore-keys: |
+  #           ${{ runner.os }}-build-
+
+  #     - name: Install Dependencies
+  #       run: |
+  #         npm ci
+
+  #     - name: Lint src code
+  #       run: npm run lint
+
+  Windows:
+    name: Windows
+    runs-on: windows-latest
+    # needs: CheckCode
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node Env
+        uses: ./.github/actions/setup
+
+      - name: Build src code
+        run: |
+          git status --porcelain
+          pnpm run build
+
+      - name: Build Package Setup x64
+        run: pnpm run pack:win:setup:x64
+      - name: Upload Artifact Setup x64
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-musicdock-x64-Setup
+          path: build/*-x64-Setup.exe
+
+      - name: Build Package 7z x64
+        run: pnpm run pack:win:7z:x64
+      - name: Upload Artifact 7z x64
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-musicdock-win_x64-green
+          path: build/*win_x64-green.7z
+
+      - name: Build Package Setup arm64
+        run: pnpm run pack:win:setup:arm64
+      - name: Upload Artifact Setup arm64
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-musicdock-arm64-Setup
+          path: build/*-arm64-Setup.exe
+
+      - name: Build Package 7z arm64
+        run: pnpm run pack:win:7z:arm64
+      - name: Upload Artifact 7z arm64
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-musicdock-win_arm64-green
+          path: build/*win_arm64-green.7z
+
+      - name: Generate file MD5
+        run: |
+          cd build
+          Get-FileHash *.exe,*.7z -Algorithm MD5 | Format-List
+
+  Mac:
+    name: Mac
+    runs-on: macos-latest
+    # needs: CheckCode
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v6
+
+      - name: Install python setuptools
+        run: brew install python-setuptools
+
+      - name: Setup Node Env
+        uses: ./.github/actions/setup
+
+      - name: Build src code
+        run: |
+          git status --porcelain
+          pnpm run build
+
+      - name: Build Package dmg
+        run: |
+          pnpm run pack:mac:dmg
+          pnpm run pack:mac:dmg:arm64
+
+      - name: Upload Artifact dmg
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-musicdock-mac-dmg
+          path: |
+            build/*.dmg
+            !build/*-arm64.dmg
+      - name: Upload Artifact dmg
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-musicdock-mac-dmg-arm64
+          path: build/*-arm64.dmg
+
+      - name: Generate file MD5
+        run: |
+          cd build
+          md5 *.dmg
+

@@ -1,0 +1,1 @@
+{"version":"0.1.0","desc":"Free MusicDock 0.1.0\n\n新增\n- 首个版本\n- 多音源搜索、播放队列、歌词、本地音乐与下载\n- WebDAV 数据同步与诊断\n- 本地开放 API 与 Scheme URL\n\n工程\n- Electron 43 + Vue 3 + TypeScript strict\n- electron-vite 6 + pnpm\n- SQLite v3 + Kysely\n\n平台\n- Windows 10 及以上\n- macOS（Intel / Apple Silicon）","history":[],"channel":"stable","minVersion":"0.1.0","rollback":null,"platforms":{}}

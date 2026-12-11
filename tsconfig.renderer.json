@@ -1,0 +1,42 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": ".",
+    "lib": ["ESNext", "DOM"],
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@main/*": ["src/main/*"],
+      "@preload/*": ["src/preload/*"],
+      "@shared/*": ["src/shared/*"],
+      "@domain/*": ["src/domain/*"],
+      "@renderer/*": ["src/renderer/*"],
+      "@lyric/*": ["src/renderer-lyric/*"],
+      "@static/*": ["src/static/*"],
+      "@common/*": ["src/common/*"],
+      "@root/*": ["src/*"],
+      "@buffer-polyfill": ["node_modules/buffer/index.d.ts"]
+    }
+  },
+  "vueCompilerOptions": {
+    "plugins": ["@vue/language-plugin-pug"]
+  },
+  "include": [
+    "src/renderer/**/*.ts",
+    "src/renderer/**/*.vue",
+    "src/renderer/**/*.d.ts",
+    "src/renderer-lyric/**/*.ts",
+    "src/renderer-lyric/**/*.vue",
+    "src/renderer-lyric/**/*.d.ts",
+    "src/shared/**/*.ts",
+    "src/domain/**/*.ts",
+    "src/common/**/*.ts",
+    "src/common/**/*.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "build",
+    "src/main/**"
+  ]
+}
