@@ -34,8 +34,8 @@ const replaceSqliteLib = async(arch) => {
   console.log('replace sqlite lib...')
   const bundledPath = path.join(__dirname, `./lib/better_sqlite3_${process.platform}-${arch}.node`)
   const prebuildPath = path.join(__dirname, `../node_modules/better-sqlite3/prebuilds/${process.platform}-${arch}.node`)
-  const filePath = fs.existsSync(bundledPath) ? bundledPath : prebuildPath
-  if (!fs.existsSync(filePath)) {
+  const filePath = [prebuildPath, bundledPath].find(file => fs.existsSync(file))
+  if (!filePath) {
     console.warn(`better-sqlite3 binary not found for ${process.platform}-${arch}, skip replace`)
     return
   }
