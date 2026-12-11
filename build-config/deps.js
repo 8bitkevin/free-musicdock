@@ -41,6 +41,7 @@ const replaceSqliteLib = async(arch) => {
   }
   console.log(filePath)
   const targetPath = path.join(__dirname, '../node_modules/better-sqlite3/build/Release/better_sqlite3.node')
+  await fs.promises.mkdir(path.dirname(targetPath), { recursive: true })
   const data = await fs.promises.readFile(filePath)
   await fs.promises.writeFile(targetPath, data)
 }
