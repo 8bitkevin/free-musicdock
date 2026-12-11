@@ -70,12 +70,67 @@ if (providers.netease) {
   }
 }
 
+providers.kugou = {
+  async search(keyword) {
+    const query = new URLSearchParams({
+      keyword,
+      page: '1',
+      pagesize: '10',
+      platform: 'WebFilter',
+      userid: '0',
+      clientver: '2000',
+      iscorrection: '1',
+      privilege_filter: '0',
+      filter: '10',
+    })
+    const res = await fetch(`https://songsearch.kugou.com/song_search_v2?${query}`, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0',
+        Referer: 'https://www.kugou.com/',
+      },
+    })
+    if (!res.ok) throw new Error(`kugou search HTTP ${res.status}`)
+    const data = await res.json()
+    return (data.data?.lists || []).map(item => ({
+      source: 'kugou',
+      id: item.FileHash,
+      name: item.SongName,
+      artist: item.SingerName || '',
+      album: item.AlbumName || '',
+      duration: item.Duration || 0,
+      extra: {
+        hash: item.FileHash,
+        hq_hash: item.HQFileHash,
+        sq_hash: item.SQFileHash,
+        privilege: item.Privilege,
+      },
+    }))
+  },
+
+  async getAudioUrl(song, quality) {
+    const hashes = quality === 'low'
+      ? [song.extra?.hash]
+      : quality === 'medium'
+        ? [song.extra?.hq_hash, song.extra?.hash]
+        : [song.extra?.sq_hash, song.extra?.hq_hash, song.extra?.hash]
+    for (const hash of hashes.filter(Boolean)) {
+      const res = await fetch(`https://m.kugou.com/app/i/getSongInfo.php?cmd=playInfo&hash=${hash}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+      })
+      if (!res.ok) continue
+      const data = await res.json()
+      if (data.url) return String(data.url)
+    }
+    throw new Error('kugou audio url not found')
+  },
+}
+
 const providerHealth = {
   kuwo: { id: 'kuwo', name: '酷我', status: 'unknown', message: '' },
   migu: { id: 'migu', name: '咪咕', status: 'unknown', message: '' },
   netease: { id: 'netease', name: '网易云', status: 'unknown', message: '' },
+  kugou: { id: 'kugou', name: '酷狗', status: 'unknown', message: '' },
   qq: { id: 'qq', name: 'QQ 音乐', status: 'disabled', message: 'QQ 取流需要登录 Cookie，当前未启用' },
-  kugou: { id: 'kugou', name: '酷狗', status: 'missing', message: 'web-music-api 未提供 kugou provider' },
 }
 const markProvider = (id, status, message = '') => {
   providerHealth[id] = {
@@ -93,8 +148,8 @@ const QUALITY_MAP = {
   flac: 'high',
   flac24bit: 'lossless',
 }
-// 按可靠性排序；netease 通过 cloudsearch/player 接口接入，QQ 需要登录 Cookie。
-const PROVIDER_ORDER = ['kuwo', 'migu']
+// 按可靠性排序；netease 通过 cloudsearch/player 接口接入，kugou 使用移动端接口。
+const PROVIDER_ORDER = ['kuwo', 'migu', 'kugou']
 const SOURCE_MAP = {
   kw: 'kuwo',
   wy: 'netease',
@@ -147,14 +202,11 @@ const scoreSong = (song, name, singer) => {
   return score
 }
 
-const pickBest = (songs, name, singer) => {
-  let best = null
-  for (const song of songs) {
-    const score = scoreSong(song, name, singer)
-    if (!best || score > best.score) best = { song, score }
-  }
-  return best && best.score >= 60 ? best : null
-}
+const pickCandidates = (songs, name, singer, limit = 5) => songs
+  .map(song => ({ song, score: scoreSong(song, name, singer) }))
+  .filter(item => item.score >= 60)
+  .sort((a, b) => b.score - a.score)
+  .slice(0, limit)
 
 // 平台有时会返回“地址存在但内容不是音频”（例如咪咕部分歌曲返回 JSON），
 // 这里实际探测一次，避免把死链交给播放器。
@@ -194,35 +246,37 @@ const resolveFromProvider = async(provider, keyword, name, singer, qualityKey) =
     console.error(`[search] ${provider} ${keyword} -> ${error.message}`)
     return null
   }
-  const best = pickBest(songs, name, singer)
-  if (!best) {
+  const candidates = pickCandidates(songs, name, singer)
+  if (!candidates.length) {
     markProvider(provider, 'ok', 'no matching song')
     return null
   }
 
   let lastError = ''
-  const start = Math.max(0, QUALITY_LADDER.indexOf(qualityKey))
-  for (let index = start; index < QUALITY_LADDER.length; index++) {
-    const currentQuality = QUALITY_LADDER[index]
-    try {
-      const rawUrl = await withTimeout(
-        providers[provider].getAudioUrl(best.song, QUALITY_MAP[currentQuality]),
-        12000,
-        '取址超时',
-      )
-      if (!rawUrl) {
-        lastError = 'no url'
-        continue
+  for (const candidate of candidates) {
+    const start = Math.max(0, QUALITY_LADDER.indexOf(qualityKey))
+    for (let index = start; index < QUALITY_LADDER.length; index++) {
+      const currentQuality = QUALITY_LADDER[index]
+      try {
+        const rawUrl = await withTimeout(
+          providers[provider].getAudioUrl(candidate.song, QUALITY_MAP[currentQuality]),
+          12000,
+          '取址超时',
+        )
+        if (!rawUrl) {
+          lastError = 'no url'
+          continue
+        }
+        const audioUrl = await normalizeAudioUrl(String(rawUrl))
+        if (audioUrl) {
+          markProvider(provider, 'ok')
+          return { audioUrl, quality: currentQuality, score: candidate.score, song: candidate.song }
+        }
+        lastError = 'url not playable'
+      } catch (error) {
+        lastError = error.message
+        console.error(`[url] ${provider}/${currentQuality} ${candidate.song.name} -> ${error.message}`)
       }
-      const audioUrl = await normalizeAudioUrl(String(rawUrl))
-      if (audioUrl) {
-        markProvider(provider, 'ok')
-        return { audioUrl, quality: currentQuality, score: best.score, song: best.song }
-      }
-      lastError = 'url not playable'
-    } catch (error) {
-      lastError = error.message
-      console.error(`[url] ${provider}/${currentQuality} ${best.song.name} -> ${error.message}`)
     }
   }
   markProvider(provider, 'error', lastError || 'no playable url')
@@ -291,6 +345,7 @@ const probeProviders = async() => {
     kuwo: ['演员', '薛之谦'],
     netease: ['演员', '薛之谦'],
     migu: ['演员', '薛之谦'],
+    kugou: ['演员', '薛之谦'],
   }
   await Promise.all(Object.entries(probes).map(async([id, [name, singer]]) => {
     if (!providers[id]) return
