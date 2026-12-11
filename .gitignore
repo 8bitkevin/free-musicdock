@@ -65,7 +65,6 @@ typings/
 
 # local scratch / debug artifacts
 .kimi-tmp/
-tools/local-music-api/
 
 # Playwright
 test-results/

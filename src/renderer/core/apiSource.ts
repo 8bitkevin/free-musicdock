@@ -53,7 +53,6 @@ export const setUserApi = async(apiId: string) => {
     // @ts-expect-error
     qualityList.value = musicSdk.supportQuality[apiId] ?? {}
     apiSource.value = apiId
-    void setUserApiAction(apiId)
     if (!window.fmdRuntime.apiInitPromise[1]) window.fmdRuntime.apiInitPromise[2](true)
   }
 

@@ -12,7 +12,7 @@ export const createDefaultSetting = ({ isMac, isWin, savePath }: DefaultSettingO
   'common.fontSize': 16,
   'common.startInFullscreen': false,
   'common.langId': null,
-  'common.apiSource': 'temp',
+  'common.apiSource': 'local_api',
   'common.sourceNameType': 'real',
   'common.font': '',
   'common.isShowAnimation': true,

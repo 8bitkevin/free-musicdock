@@ -1,5 +1,6 @@
 import apiSourceInfo from './api-source-info'
 import { apiSource, userApi } from '@renderer/store'
+import localApiMusicUrl from './localApi/musicUrl'
 // import api_temp_kw from './kw/api-temp'
 // // import api_test_bd from './bd/api-test'
 // import api_test_tx from './tx/api-test'
@@ -8,7 +9,15 @@ import { apiSource, userApi } from '@renderer/store'
 // import api_test_mg from './mg/api-test'
 // import api_test_wy from './wy/api-test'
 
+const localApi = {
+  getMusicUrl: localApiMusicUrl.getMusicUrl,
+}
 const allApi = {
+  local_api_kw: localApi,
+  local_api_kg: localApi,
+  local_api_tx: localApi,
+  local_api_wy: localApi,
+  local_api_mg: localApi,
   // temp_kw: api_temp_kw,
   // // test_bd: api_test_bd,
   // test_tx: api_test_tx,

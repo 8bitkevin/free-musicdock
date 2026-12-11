@@ -1,0 +1,13 @@
+{
+  "name": "free-musicdock-local-music-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Free MusicDock 本地取址服务：通过 web-music-api 解析可播放地址",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "web-music-api": "^1.0.0"
+  }
+}

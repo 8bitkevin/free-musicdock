@@ -7,9 +7,8 @@ test.describe('Glass search page', () => {
     await expect(page.locator('#toolbar .fmd-glass')).toBeVisible()
     await expect(page.locator('#view .fmd-glass-surface')).toBeVisible()
 
-    // 未导入自定义音源时应给出明确播放提示，而不是静默失败
-    await expect(page.locator('#source-empty-hint')).toBeVisible()
-    await expect(page.locator('#source-empty-hint')).toContainText('No music source')
+    // 内置本地取流服务可用时不应再显示空音源提示
+    await expect(page.locator('#source-empty-hint')).toHaveCount(0)
 
     const groups = page.locator('#view [role="radiogroup"]')
     await expect(groups).toHaveCount(2)
