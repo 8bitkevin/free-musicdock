@@ -82,7 +82,7 @@ pnpm test:e2e
 
 ## 当前阶段
 
-**v0.1.0 基线维护中**：核心架构、SQLite v3、Liquid Glass、WebDAV 同步、诊断与本地开放 API 已落地。351 例单测，e2e 35 passed / 1 skipped。发布链路尚未完成：macOS 签名与公证待 Developer ID 凭据，Windows 签名暂时搁置，自动更新待接入下载与安装。Windows 性能基线与切歌耗时待补。取流已接入内置「本地取流服务」（`127.0.0.1:3527`，当前酷我稳定），自定义源脚本使用 `fmd` API。歌词窗口使用独立的 Node 配置。
+**v0.1.0 基线维护中**：核心架构、SQLite v3、Liquid Glass、WebDAV 同步、诊断与本地开放 API 已落地。351 例单测，e2e 35 passed / 1 skipped。发布链路尚未完成：macOS 签名与公证待 Developer ID 凭据，Windows 签名暂时搁置，自动更新待接入下载与安装。Windows 性能基线与切歌耗时待补。取流已接入内置「本地取流服务」：酷我、网易云可用；QQ 需登录 Cookie，酷狗无 provider，咪咕不稳定并自动回退。自定义源脚本使用 `fmd` API。歌词窗口使用独立的 Node 配置。
 
 ## 文档维护
 

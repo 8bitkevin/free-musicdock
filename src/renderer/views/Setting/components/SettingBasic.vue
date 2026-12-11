@@ -287,23 +287,57 @@ export default {
     })
 
     const healthVersion = ref(0)
+    const localApiHealth = ref([])
+    const refreshLocalApiHealth = async() => {
+      try {
+        const result = await window.fmd.http.request({
+          url: 'http://127.0.0.1:3527/health',
+          method: 'get',
+          timeout: 3000,
+        }).promise
+        if (!result.ok) throw new Error(result.error.message)
+        const body = JSON.parse(result.response.body)
+        localApiHealth.value = (body.providers ?? []).map(provider => ({
+          id: `local_api_${provider.id}`,
+          name: `本地服务 · ${provider.name ?? provider.id}`,
+          label: provider.status === 'ok'
+            ? t('setting__basic_source_status_success')
+            : provider.status === 'unknown'
+              ? t('setting__basic_source_status_initing')
+              : t('setting__basic_source_status_unavailable'),
+        }))
+      } catch {
+        localApiHealth.value = [{
+          id: 'local_api',
+          name: '本地取流服务',
+          label: t('setting__basic_source_status_unavailable'),
+        }]
+      }
+    }
+    void refreshLocalApiHealth()
+    watch(() => appSetting['common.apiSource'], () => {
+      void refreshLocalApiHealth()
+    })
     const unsubscribeHealth = sourceHealth.subscribe(() => {
       healthVersion.value += 1
     })
     onBeforeUnmount(unsubscribeHealth)
     const healthSources = computed(() => {
       void healthVersion.value
-      return sourceHealth.snapshots()
-        .filter(snapshot => snapshot.providerId in BUILTIN_SOURCE_NAMES)
-        .map(snapshot => ({
-          id: snapshot.providerId,
-          name: BUILTIN_SOURCE_NAMES[snapshot.providerId] ?? snapshot.providerId,
-          label: snapshot.status === 'down'
-            ? t('setting__basic_source_status_unavailable')
-            : snapshot.status === 'degraded'
-              ? t('setting__basic_source_status_degraded')
-              : t('setting__basic_source_status_success'),
-        }))
+      return [
+        ...localApiHealth.value,
+        ...sourceHealth.snapshots()
+          .filter(snapshot => snapshot.providerId in BUILTIN_SOURCE_NAMES)
+          .map(snapshot => ({
+            id: snapshot.providerId,
+            name: BUILTIN_SOURCE_NAMES[snapshot.providerId] ?? snapshot.providerId,
+            label: snapshot.status === 'down'
+              ? t('setting__basic_source_status_unavailable')
+              : snapshot.status === 'degraded'
+                ? t('setting__basic_source_status_degraded')
+                : t('setting__basic_source_status_success'),
+          })),
+      ]
     })
 
     const sourceNameTypes = computed(() => {
