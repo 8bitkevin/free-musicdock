@@ -182,7 +182,7 @@ export const dismissEmptyDeviceTip = async(page: Page): Promise<void> => {
   const tip = page.getByText(/audio output device is empty|音频输出设备为空/).first()
   await tip.waitFor({ state: 'visible', timeout: 3_000 }).catch(() => {})
   if (!await tip.isVisible().catch(() => false)) return
-  await page.getByRole('button', { name: /^(OK|确定)$/ }).first().click()
+  await page.getByRole('button', { name: /^(OK|确定)$/ }).first().click({ timeout: 5_000 }).catch(() => {})
   await tip.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
 }
 

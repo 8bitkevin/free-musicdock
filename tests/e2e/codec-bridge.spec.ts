@@ -63,7 +63,7 @@ test.describe('preload codec bridge', () => {
       config: 'function',
       download: 'function',
       action: 'function',
-      platform: 'darwin',
+      platform: process.platform,
       version: 'string',
     })
   })

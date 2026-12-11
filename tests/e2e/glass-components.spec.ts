@@ -14,6 +14,9 @@ test.describe('Glass components demo', () => {
 
     const primary = page.locator('.glass-button--primary').first()
     await primary.focus()
+    // 用键盘切换一次焦点，确保 :focus-visible 在 Linux/CI 下也生效
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
     const focusState = await primary.evaluate(element => ({
       focused: document.activeElement === element,
       outline: getComputedStyle(element).outlineStyle,
