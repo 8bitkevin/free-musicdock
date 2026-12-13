@@ -42,14 +42,19 @@ test.describe('Play bar and queue', () => {
     const sheet = page.locator('dialog.glass-sheet')
     await expect(sheet).toBeVisible()
     const panel = sheet.locator('.glass-sheet__panel')
-    const lightBackground = await panel.evaluate(element => getComputedStyle(element).backgroundColor)
+    // v2 面板填充走 skin 渐变（background-image），background-color 恒为透明，取两者中非空的
+    const readPanelFill = () => panel.evaluate(element => {
+      const style = getComputedStyle(element)
+      return style.backgroundColor !== 'rgba(0, 0, 0, 0)' ? style.backgroundColor : style.backgroundImage
+    })
+    const lightBackground = await readPanelFill()
 
     await page.evaluate(() => {
       document.documentElement.dataset.theme = 'dark'
     })
-    const darkBackground = await panel.evaluate(element => getComputedStyle(element).backgroundColor)
+    const darkBackground = await readPanelFill()
     expect(darkBackground).not.toBe(lightBackground)
-    expect(darkBackground).not.toBe('rgba(0, 0, 0, 0)')
+    expect(darkBackground).not.toBe('none')
 
     await page.keyboard.press('Escape')
     await expect(sheet).not.toBeVisible()

@@ -8,7 +8,7 @@ test.describe('Glass leaderboard page', () => {
       window.location.hash = '#/leaderboard?source=kw&boardId='
     })
 
-    const trigger = page.locator('#view .fmd-glass-surface .glass-button').first()
+    const trigger = page.locator('#view .fmd-subsidebar .glass-button').first()
     await expect(trigger).toBeVisible()
 
     await trigger.click()

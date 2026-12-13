@@ -8,7 +8,7 @@ test.describe('Glass my list page', () => {
       window.location.hash = '#/list?id=default'
     })
 
-    const sidebar = page.locator('#my-list > .fmd-glass').first()
+    const sidebar = page.locator('#my-list > .fmd-subsidebar').first()
     await expect(sidebar).toBeVisible()
 
     const buttons = sidebar.locator('.glass-button')
