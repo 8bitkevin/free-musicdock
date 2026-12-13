@@ -1,0 +1,226 @@
+name: Release (unsigned)
+
+# 未签名预览发布通道：打 v* 标签或手动触发，构建 Windows / macOS 安装包并发布到 GitHub Releases。
+# 正式签名发布仍由 release.yml 手动执行，见 docs/adr/0025-unsigned-preview-release.md。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布或重建的 tag（例如 v0.1.1）'
+        required: true
+        type: string
+
+env:
+  IS_CI: 'true'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-unsigned-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - name: Verify tag, package.json and version.json
+        id: meta
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag 必须形如 v0.1.1，当前为 $TAG"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          MANIFEST_VERSION=$(node -p "require('./publish/version.json').version")
+          echo "tag=$TAG package=$PKG_VERSION manifest=$MANIFEST_VERSION"
+          if [[ "$PKG_VERSION" != "$VERSION" ]]; then
+            echo "::error::package.json 版本 $PKG_VERSION 与 tag $TAG 不一致"
+            exit 1
+          fi
+          if [[ "$MANIFEST_VERSION" != "$VERSION" ]]; then
+            echo "::error::publish/version.json 版本 $MANIFEST_VERSION 与 tag $TAG 不一致；请先执行 pnpm run publish $VERSION 并提交，否则已安装的客户端检测不到更新"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows packages
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - name: Setup Node Env
+        uses: ./.github/actions/setup
+
+      - name: Build source
+        run: pnpm run build
+
+      - name: Package x64 setup
+        run: pnpm run pack:win:setup:x64
+
+      - name: Package x64 green
+        run: pnpm run pack:win:7z:x64
+
+      - name: Package arm64 setup
+        run: pnpm run pack:win:setup:arm64
+
+      - name: Package arm64 green
+        run: pnpm run pack:win:7z:arm64
+
+      - name: Generate and verify SHA-256 checksums
+        working-directory: build
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -File *.exe,*.7z
+          if (-not $files) { throw 'No Windows package found' }
+          $hashes = $files | Get-FileHash -Algorithm SHA256
+          $hashes | ForEach-Object { '{0}  {1}' -f $_.Hash.ToLowerInvariant(), (Split-Path $_.Path -Leaf) } | Set-Content -Path SHA256SUMS-windows -Encoding ascii
+          Get-Content SHA256SUMS-windows | ForEach-Object {
+            $parts = $_ -split '  ', 2
+            if ((Get-FileHash $parts[1] -Algorithm SHA256).Hash -ne $parts[0]) { throw "Checksum mismatch: $($parts[1])" }
+          }
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-packages
+          if-no-files-found: error
+          path: |
+            build/*.exe
+            build/*.7z
+            build/SHA256SUMS-windows
+
+  mac:
+    name: macOS ${{ matrix.arch }} packages
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x64
+            script: pack:mac:dmg
+          - runner: macos-latest
+            arch: arm64
+            script: pack:mac:dmg:arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - name: Install python setuptools
+        run: brew install python-setuptools
+
+      - name: Setup Node Env
+        uses: ./.github/actions/setup
+
+      - name: Build source
+        run: pnpm run build
+
+      - name: Package dmg
+        run: pnpm run ${{ matrix.script }}
+
+      - name: Generate and verify SHA-256 checksums
+        working-directory: build
+        run: |
+          ls -l *.dmg
+          shasum -a 256 *.dmg > SHA256SUMS-macos-${{ matrix.arch }}
+          shasum -a 256 -c SHA256SUMS-macos-${{ matrix.arch }}
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}-packages
+          if-no-files-found: error
+          path: |
+            build/*.dmg
+            build/SHA256SUMS-macos-${{ matrix.arch }}
+
+  publish:
+    name: Publish GitHub Release
+    needs:
+      - verify
+      - windows
+      - mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate combined checksums
+        working-directory: dist
+        run: |
+          ls -lh
+          : > SHA256SUMS
+          for f in *.exe *.7z *.dmg; do
+            [ -e "$f" ] || continue
+            sha256sum "$f" >> SHA256SUMS
+          done
+          cat SHA256SUMS
+          sha256sum -c SHA256SUMS
+
+      - name: Prepare release notes
+        run: |
+          {
+            printf '%s\n\n' '> 这是未签名、未公证的预览构建，仅用于小范围分发。'
+            printf '%s\n\n' '> macOS 首次打开如被拦截：右键应用选择“打开”，或执行 xattr -dr com.apple.quarantine /Applications/FreeMusicDock.app；Windows 可能出现 SmartScreen 提示，选择“仍要运行”。'
+            printf '%s\n\n' '> 应用内“软件更新”只负责检查版本并提示，当前不支持自动安装，请下载本页安装包覆盖安装。'
+            printf '%s\n' '## 下载'
+            printf '%s\n' '- Windows x64 / arm64：Setup 安装包或 7z 免安装版'
+            printf '%s\n' '- macOS：Intel 选 x64，Apple Silicon 选 arm64'
+            printf '%s\n\n' '- 完整性校验：SHA256SUMS'
+            printf '%s\n\n' '## 更新说明'
+            cat publish/changeLog.md 2>/dev/null || printf '%s\n' '见提交记录。'
+          } > notes.md
+          cat notes.md
+
+      - name: Create or update release
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "Free MusicDock v$VERSION" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" dist/* --title "Free MusicDock v$VERSION" --notes-file notes.md --latest
+          fi

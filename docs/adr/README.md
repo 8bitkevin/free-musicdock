@@ -26,6 +26,7 @@
 | [0022](./0022-atomic-sqlite-migrations.md) | SQLite 启动迁移整体原子化 | Accepted |
 | [0023](./0023-renderer-fs-path-allowlist.md) | 渲染层文件能力限制在白名单路径 | Accepted |
 | [0024](./0024-self-hosted-stream-providers.md) | 取流服务改为自有实现并移除 AGPL 依赖 | Accepted |
+| [0025](./0025-unsigned-preview-release.md) | 未签名预览发布通道 | Accepted |
 
 ## 新增 ADR
 
