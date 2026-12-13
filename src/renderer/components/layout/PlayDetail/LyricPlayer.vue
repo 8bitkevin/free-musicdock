@@ -213,13 +213,13 @@ export default {
   }
   :global {
     .font-lrc {
-      color: var(--color-450);
+      color: var(--fmd-lrc-idle);
     }
     .line-content {
       line-height: 1.2;
       padding: calc(var(--playDetail-lrc-font-size, 16px) / 2) 1px;
       overflow-wrap: break-word;
-      color: var(--color-450);
+      color: var(--fmd-lrc-idle);
       transition: @transition-normal;
       transition-property: padding;
 
@@ -234,7 +234,10 @@ export default {
         }
       }
       &.line-mode.active .font-lrc, &.font-mode.played .font-lrc {
-        color: var(--color-primary-dark-200);
+        color: var(--fmd-lrc-on);
+      }
+      &.line-mode.active .font-lrc {
+        font-weight: 650;
       }
       &.font-mode .extended .font-lrc {
         transition: @transition-slow;
@@ -247,8 +250,8 @@ export default {
           transition-property: font-size;
           font-size: 1em;
           background-repeat: no-repeat;
-          background-color: var(--color-450);
-          background-image: -webkit-linear-gradient(top, var(--color-primary-dark-200), var(--color-primary-dark-200));
+          background-color: var(--fmd-lrc-idle);
+          background-image: -webkit-linear-gradient(top, var(--fmd-lrc-on), var(--fmd-lrc-on));
           -webkit-text-fill-color: transparent;
           -webkit-background-clip: text;
           background-size: 0 100%;

@@ -33,7 +33,7 @@
 | data-ipc | 生效 | 2026-12-11 |
 | playback | 生效 | 2026-12-11 |
 | providers | 生效 | 2026-12-11 |
-| design-system | 生效 | 2026-12-11 |
+| design-system | 生效 | 2026-12-13 |
 | performance-baseline | 生效 | 2026-12-11 |
 | open-api | 生效 | 2026-12-11 |
 | open-api.json（OpenAPI 3.1 schema） | 生效 | 2026-12-11 |

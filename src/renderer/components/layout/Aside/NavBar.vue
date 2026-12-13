@@ -2,7 +2,11 @@
   <div ref="dom_menu" :class="$style.menu">
     <ul :class="$style.list" role="toolbar">
       <li v-for="item in menus" :key="item.to" :class="$style.navItem" role="presentation">
-        <router-link :class="[$style.link, {[$style.active]: $route.meta.name == item.name}]" role="tab" :aria-selected="$route.meta.name == item.name" :to="item.to" :aria-label="item.tips">
+        <router-link
+          v-lens="{ bevel: 12, blur: 14 }"
+          :class="[$style.link, 'fmd-glass', 'fmd-glass--interactive', { [$style.active]: $route.meta.name == item.name }]"
+          role="tab" :aria-selected="$route.meta.name == item.name" :to="item.to" :aria-label="item.tips"
+        >
           <span :class="$style.icon" aria-hidden="true">
             <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" :viewBox="item.iconSize" height="22" width="22" space="preserve">
               <use :xlink:href="item.icon" />
@@ -110,29 +114,29 @@ export default {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 /* 设置属于工具项：沉到底部，用短分隔线与主导航拉开层级。 */
 .navItem:last-child {
   position: relative;
   margin-top: auto;
-  padding-top: 14px;
+  padding-top: 16px;
 
   &::before {
     position: absolute;
-    top: 0;
+    top: 2px;
     left: 50%;
     width: 32px;
     height: 1px;
-    background: var(--fmd-edge-dark);
+    background: var(--fmd-line);
     content: '';
     transform: translateX(-50%);
   }
 }
 
+/* 导航片直接浮在场景上：清玻璃；当前页是"光"（暗色下纯白、亮色下墨色） */
 .link {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -141,44 +145,46 @@ export default {
   width: 100%;
   height: 64px;
   overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: var(--fmd-radius-md);
+  border-radius: 18px;
   color: var(--fmd-muted);
   text-decoration: none;
   cursor: pointer;
   -webkit-app-region: no-drag;
-  transition:
-    color 180ms var(--fmd-ease),
-    background-color 180ms var(--fmd-ease),
-    border-color 180ms var(--fmd-ease),
-    box-shadow 220ms var(--fmd-ease),
-    transform 240ms var(--fmd-spring);
 
-  &:hover:not(.active) {
-    background: var(--fmd-selection);
-    color: var(--fmd-foreground);
-
-    .icon { transform: scale(1.07); }
+  .icon {
+    transition: transform 460ms var(--fmd-spring-press);
   }
 
-  &:active {
-    transform: scale(0.96);
+  &:hover:not(.active) .icon {
+    transform: scale(1.08);
+  }
+
+  /* 全局 a:hover / a:active 会把链接染成主题色，紫字压在紫色玻璃上会糊掉：
+     悬停与按下只提亮玻璃，文字保持前景色 */
+  &:hover:not(.active),
+  &:active:not(.active) {
+    color: var(--fmd-foreground);
   }
 
   &.active {
-    border-color: color-mix(in srgb, var(--fmd-accent) 22%, transparent);
-    background: linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--fmd-accent) 17%, transparent),
-      color-mix(in srgb, var(--fmd-accent) 9%, transparent)
-    );
-    color: color-mix(in srgb, var(--fmd-accent) 58%, var(--fmd-foreground));
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.16),
-      0 6px 16px color-mix(in srgb, var(--fmd-accent) 16%, transparent);
+    --fmd-sx: 1;
+    --fmd-sy: 1;
+    background: var(--fmd-hi-skin);
+    color: var(--fmd-hi-ink);
+    box-shadow: var(--fmd-hi-light);
 
     .icon { transform: scale(1.04); }
     .label { font-weight: 640; }
+  }
+
+  /* 光片上只留一圈极淡的回光 */
+  &.active::before {
+    background: var(--fmd-ring);
+    opacity: 0.4;
+  }
+
+  &.active::after {
+    content: none;
   }
 
   &:focus-visible {
@@ -187,27 +193,12 @@ export default {
   }
 }
 
-/* 暗色背景会吞掉浅色叠加，选中态需要略高的着色比例。 */
-:global([data-theme='dark']) .link.active {
-  border-color: color-mix(in srgb, var(--fmd-accent) 30%, transparent);
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--fmd-accent) 24%, transparent),
-    color-mix(in srgb, var(--fmd-accent) 13%, transparent)
-  );
-  color: var(--fmd-accent);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.08),
-    0 6px 16px color-mix(in srgb, var(--fmd-accent) 18%, transparent);
-}
-
 .icon {
   position: relative;
   display: grid;
   place-items: center;
   width: 26px;
   height: 26px;
-  transition: transform 240ms var(--fmd-spring);
 
   svg {
     width: 22px;
@@ -235,10 +226,7 @@ export default {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .link,
-  .icon { transition: none; }
-
-  .link:active { transform: none; }
+  .link .icon { transition: none; }
   .link .icon { transform: none !important; }
 }
 

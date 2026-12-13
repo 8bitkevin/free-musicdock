@@ -59,7 +59,8 @@ export default {
     MusicComment,
   },
   setup() {
-    const visibled = ref(false)
+    // 正常情况下由入场动画结束时置真；若挂载时详情页已是打开状态（没有入场动画），就直接可见
+    const visibled = ref(isShowPlayerDetail.value)
 
     let clickTime = 0
 
@@ -166,11 +167,14 @@ export default {
   height: 100%;
   top: 0;
   left: 0;
+  // 与应用共用同一张场景图（见 core/ui/scene.ts），再叠主题色的氛围光；
+  // 自定义图片主题没有场景，仍用自己的背景图
   background:
-    radial-gradient(ellipse at 20% 18%, color-mix(in srgb, var(--fmd-aurora-a) 34%, transparent), transparent 42%),
-    radial-gradient(ellipse at 82% 72%, color-mix(in srgb, var(--fmd-aurora-b) 28%, transparent), transparent 44%),
+    radial-gradient(ellipse at 20% 18%, color-mix(in srgb, var(--fmd-aurora-a) 28%, transparent), transparent 46%),
+    radial-gradient(ellipse at 82% 72%, color-mix(in srgb, var(--fmd-aurora-b) 24%, transparent), transparent 48%),
+    var(--fmd-scene-image, none) center no-repeat,
     var(--background-image) var(--background-image-position) no-repeat;
-  background-size: auto, auto, var(--background-image-size);
+  background-size: auto, auto, cover, var(--background-image-size);
   opacity: 1;
   z-index: -1;
   &:before {
@@ -180,6 +184,7 @@ export default {
     height: 100%;
     background-color: transparent;
   }
+  // 上下压暗（亮色主题则是压亮），让封面信息、歌词和底栏读得稳
   &:after {
     position: absolute;
     left: 0;
@@ -188,7 +193,13 @@ export default {
     display: block;
     width: 100%;
     height: 100%;
-    background-color: transparent;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--fmd-app-bg) 58%, transparent) 0%,
+      transparent 24%,
+      transparent 66%,
+      color-mix(in srgb, var(--fmd-app-bg) 76%, transparent) 100%
+    );
   }
 }
 // .bg2 {
@@ -235,8 +246,12 @@ export default {
   display: flex;
   flex-flow: column nowrap;
   align-items: center;
+  // 封面与信息在左半区垂直居中
+  justify-content: center;
   padding: 13px;
-  overflow: hidden;
+  // 只在很远处才裁切：封面的投影要能越过栏边界，否则会留下一道竖向硬边
+  overflow: clip;
+  overflow-clip-margin: 96px;
   transition: flex-basis @transition-normal;
 }
 
@@ -244,7 +259,7 @@ export default {
   display: flex;
   flex-flow: column nowrap;
   justify-content: flex-start;
-  max-width: 300px;
+  max-width: min(380px, 100%);
   min-height: 0;
 }
 .img {
@@ -259,14 +274,24 @@ export default {
   opacity: 1;
 }
 .description {
-  max-width: 300px;
-  margin-top: 15px;
-  padding-bottom: 15px;
+  width: 100%;
+  margin-top: 18px;
+  padding-bottom: 12px;
   min-height: 0;
   p {
-    line-height: 1.5;
-    font-size: 14px;
+    line-height: 1.6;
+    font-size: 13px;
+    color: var(--fmd-muted);
     overflow-wrap: break-word;
+    text-align: center;
+  }
+  // 第一行是歌名：当成标题来排
+  p:first-child {
+    font-size: 18px;
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--fmd-foreground);
   }
 }
 

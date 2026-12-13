@@ -27,6 +27,7 @@
 | [0023](./0023-renderer-fs-path-allowlist.md) | 渲染层文件能力限制在白名单路径 | Accepted |
 | [0024](./0024-self-hosted-stream-providers.md) | 取流服务改为自有实现并移除 AGPL 依赖 | Accepted |
 | [0025](./0025-unsigned-preview-release.md) | 未签名预览发布通道 | Accepted |
+| [0026](./0026-liquid-glass-v2-optics.md) | Liquid Glass v2 采用逐元素透镜折射与场景化主题 | Accepted |
 
 ## 新增 ADR
 

@@ -17,14 +17,13 @@ dd
   h3#basic_theme {{ $t('setting__basic_theme') }}
   div
     ul(:class="$style.theme")
-      li(v-for="theme in themeList" :key="theme.id" :aria-label="theme.name" :style="theme.styles" :class="[$style.themeItem, {[$style.active]: themeId == theme.id}]" @click="toggleTheme(theme)" @contextmenu="handleEditTheme(theme)")
-        div(:class="$style.bg")
+      li(v-for="theme in themeList" :key="theme.id" :aria-label="theme.name" :class="[$style.themeItem, {[$style.active]: themeId == theme.id}]" @click="toggleTheme(theme)" @contextmenu="handleEditTheme(theme)")
+        ThemePreview(:scene="theme.scene" :image="theme.image")
         span(:class="$style.label") {{ theme.name }}
-      li(v-if="showAllTheme || themeId == 'auto'" :aria-label="$t('theme_auto_tip')" :style="autoTheme" :class="[$style.themeItem, $style.auto, {[$style.active]: themeId == 'auto'}]" @click="handleSetThemeAuto" @contextmenu="isShowThemeSelectorModal = true")
-        div(:class="$style.bg")
-          div(:class="$style.bgContent")
-            div(:class="$style.light")
-            div(:class="$style.dark")
+      li(v-if="showAllTheme || themeId == 'auto'" :aria-label="$t('theme_auto_tip')" :class="[$style.themeItem, {[$style.active]: themeId == 'auto'}]" @click="handleSetThemeAuto" @contextmenu="isShowThemeSelectorModal = true")
+        div(:class="$style.autoPreview")
+          ThemePreview(:class="[$style.half, $style.light]" :scene="autoScene.light" :image="autoScene.lightImage")
+          ThemePreview(:class="[$style.half, $style.dark]" :scene="autoScene.dark" :image="autoScene.darkImage")
         span(:class="$style.label") {{ $t('theme_auto') }}
       li(v-if="showAllTheme" :aria-label="$t('theme_add')" :class="[$style.themeItem, $style.add]" @click="handleEditTheme()")
         div(:class="$style.bg")
@@ -127,6 +126,8 @@ import { BUILTIN_SOURCE_NAMES, sourceHealth } from '@renderer/core/music/sourceH
 import { useTimeout } from '@renderer/core/player/timeoutStop'
 import { dialog } from '@renderer/plugins/Dialog'
 
+import ThemePreview from '@renderer/components/glass/ThemePreview.vue'
+import { resolveScene } from '@renderer/core/ui/scene'
 import ThemeSelectorModal from './ThemeSelectorModal.vue'
 import ThemeEditModal from './ThemeEditModal/index.vue'
 import PlayTimeoutModal from './PlayTimeoutModal.vue'
@@ -137,6 +138,7 @@ import { getThemes, applyTheme, findTheme, buildBgUrl } from '@renderer/store/ut
 export default {
   name: 'SettingBasic',
   components: {
+    ThemePreview,
     ThemeSelectorModal,
     ThemeEditModal,
     PlayTimeoutModal,
@@ -162,24 +164,18 @@ export default {
           ? []
           : [allThemes.value.find(t => t.id == themeId.value) ?? allThemes.value[0]]
     })
-    const autoTheme = reactive({})
+    // "道法自然"：浅色/深色各取一套主题，预览沿对角线各占一半
+    const autoScene = reactive({ light: null, dark: null, lightImage: '', darkImage: '' })
+    const themeImage = (theme, info) => theme.isCustom && theme.config.extInfo['--background-image'] != 'none'
+      ? buildBgUrl(theme.config.extInfo['--background-image'], info.dataPath)
+      : ''
     const updateAutoTheme = (info) => {
-      let light = findTheme(info, appSetting['theme.lightId'])
-      light ??= info.themes.find(theme => theme.id == 'green')
-      let dark = findTheme(info, appSetting['theme.darkId'])
-      dark ??= info.themes.find(theme => theme.id == 'black')
-      autoTheme['--color-primary-theme-light'] = light.config.themeColors['--color-theme']
-      autoTheme['--background-image-theme-light'] = light.isCustom
-        ? light.config.extInfo['--background-image'] == 'none'
-          ? 'none'
-          : buildBgUrl(light.config.extInfo['--background-image'], info.dataPath)
-        : light.config.extInfo['--background-image']
-      autoTheme['--color-primary-theme-dark'] = dark.config.themeColors['--color-theme']
-      autoTheme['--background-image-theme-dark'] = dark.isCustom
-        ? dark.config.extInfo['--background-image'] == 'none'
-          ? 'none'
-          : buildBgUrl(dark.config.extInfo['--background-image'], info.dataPath)
-        : dark.config.extInfo['--background-image']
+      const light = findTheme(info, appSetting['theme.lightId']) ?? info.themes.find(theme => theme.id == 'green')
+      const dark = findTheme(info, appSetting['theme.darkId']) ?? info.themes.find(theme => theme.id == 'black')
+      autoScene.light = light ? resolveScene(light) : null
+      autoScene.dark = dark ? resolveScene(dark) : null
+      autoScene.lightImage = light ? themeImage(light, info) : ''
+      autoScene.darkImage = dark ? themeImage(dark, info) : ''
     }
 
     let dataPath = ''
@@ -190,22 +186,15 @@ export default {
         defaultThemesRaw.splice(0, defaultThemesRaw.length, ...info.themes.map(t => {
           return {
             id: t.id,
-            styles: {
-              '--color-primary-theme': t.config.themeColors['--color-theme'],
-              '--background-image-theme': t.config.extInfo['--background-image'],
-            },
+            scene: resolveScene(t),
           }
         }))
         userThemes.splice(0, userThemes.length, ...info.userThemes.map(t => {
           return {
             id: t.id,
             name: t.name,
-            styles: {
-              '--color-primary-theme': t.config.themeColors['--color-theme'],
-              '--background-image-theme': t.config.extInfo['--background-image'] == 'none'
-                ? 'none'
-                : buildBgUrl(t.config.extInfo['--background-image'], info.dataPath),
-            },
+            scene: resolveScene(t),
+            image: themeImage(t, info),
           }
         }))
         updateAutoTheme(info)
@@ -388,7 +377,7 @@ export default {
       appSetting,
       updateSetting,
       userThemes,
-      autoTheme,
+      autoScene,
       showAllTheme,
       themeList,
       fonts,
@@ -427,171 +416,101 @@ export default {
 .theme {
   display: flex;
   flex-flow: row wrap;
-  // padding: 0 15px;
-  margin-bottom: -20px;
+  margin-bottom: -8px;
 
+  // 主题是场景：每一项是一张真实渲染的缩略图
   .themeItem {
     display: flex;
     flex-flow: column nowrap;
     align-items: center;
+    width: 124px;
+    margin-right: 12px;
+    margin-bottom: 14px;
+    color: var(--fmd-muted);
     cursor: pointer;
-    // color: var(--color-primary);
-    margin-right: 8px;
-    transition: .3s ease;
-    transition-property: color, opacity;
-    margin-bottom: 18px;
-    width: 86px;
+    transition: color .2s ease, transform .3s var(--fmd-ease);
 
     &:hover {
-      opacity: .7;
-    }
-
-    &:last-child {
-      margin-right: 0;
+      color: var(--fmd-foreground);
+      transform: translateY(-2px);
     }
 
     &.active {
-      color: var(--color-primary-font-active);
-      .bg {
-        border-color: var(--color-primary-font-active);
-      }
-
-      &:hover {
-        opacity: 1;
-      }
+      color: var(--fmd-foreground);
+      &:hover { transform: none; }
     }
 
-    .bg {
-      display: block;
-      width: 36px;
-      height: 36px;
-      margin-bottom: 5px;
-      border: 2Px solid transparent;
-      padding: 2Px;
-      transition: border-color .3s ease;
-      border-radius: 5px;
-      &:after {
-        display: block;
-        content: ' ';
-        width: 100%;
-        height: 100%;
-        border-radius: @radius-border;
-        background-position: center;
-        background-size: cover;
-        background-repeat: no-repeat;
-        background-color: var(--color-primary-theme);
-        background-image: var(--background-image-theme);
-      }
+    // 选中态描在缩略图上：用"高光色"而非主题色，主题色描在同类底色上会糊掉
+    &.active > :first-child {
+      outline: 2px solid var(--fmd-hi);
+      outline-offset: 3px;
+      box-shadow: 0 0 0 6px var(--fmd-selection), 0 10px 22px -10px var(--fmd-shadow);
     }
 
     .label {
       width: 100%;
+      margin-top: 10px;
+      overflow: hidden;
+      font-size: 12px;
+      font-weight: 600;
       text-align: center;
-      height: 1.2em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
+  }
 
-    &.auto {
+  .autoPreview {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 264 / 156;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.16),
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 1px 2px rgb(0 0 0 / 0.18),
+      0 8px 20px -8px rgb(0 0 0 / 0.4);
+  }
 
-      &.active {
-        color: var(--color-primary-font-active);
-        .bg {
-          border-color: var(--color-primary-font-active);
-        }
-      }
+  .half {
+    position: absolute;
+    inset: 0;
+    box-shadow: none;
 
-      >.bg {
-        &:after {
-          content: none;
-        }
-      }
+    &.light { clip-path: polygon(0 0, 100% 0, 0 100%); }
+    &.dark { clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+  }
+
+  .add {
+    > .bg {
+      display: block;
+      width: 100%;
+      aspect-ratio: 264 / 156;
+      overflow: hidden;
+      border-radius: 14px;
+
       .bgContent {
-        position: relative;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         height: 100%;
-        overflow: hidden;
-        border-radius: 5px;
+        border: 1Px dashed color-mix(in srgb, var(--fmd-muted) 55%, transparent);
+        color: color-mix(in srgb, var(--fmd-muted) 70%, transparent);
       }
-      .light, .dark {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        height: 100%;
-        &:after {
-          display: block;
-          content: ' ';
-          width: 100%;
-          height: 100%;
-          background-position: center;
-          background-size: cover;
-          background-repeat: no-repeat;
-        }
-      }
-      .light {
-        &:after {
-          clip-path: polygon(0 0, 100% 0, 0 100%);
-        }
-        svg {
-          fill: var(--color-primary-theme-light);
-        }
-        &:after {
-          background-color: var(--color-primary-theme-light);
-          background-image: var(--background-image-theme-light);
-        }
-      }
-      .dark {
-        &:after {
-          clip-path: polygon(0 100%, 100% 0, 100% 100%);
-        }
-        svg {
-          fill: var(--color-primary-theme-dark);
-        }
-        &:after {
-          background-color: var(--color-primary-theme-dark);
-          background-image: var(--background-image-theme-dark);
-        }
-      }
-    }
-
-    &.add {
-      >.bg {
-        &:after {
-          content: none;
-        }
-        .bgContent {
-          transition: .3s ease;
-          transition-property: border, color;
-          box-sizing: border-box;
-          border: 1Px dashed var(--color-primary-light-100-alpha-300);
-          color: var(--color-primary-light-100-alpha-300);
-          position: relative;
-          height: 100%;
-          overflow: hidden;
-          border-radius: 5px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .icon {
-          // position: absolute;
-          // font-size: 16px;
-          width: 66%;
-          height: auto;
-        }
-      }
-      .label {
-        color: var(--color-primary-dark-100-alpha-300);
-      }
-    }
-
-    &.moreThme {
-      flex-direction: row;
-      width: auto;
-      gap: 5px;
-      color: var(--color-primary-font-active);
-      .label {
+      .icon {
+        width: 22%;
         height: auto;
       }
     }
+  }
+
+  .moreThme {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    gap: 5px;
+    color: var(--fmd-accent);
   }
 }
 

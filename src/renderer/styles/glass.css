@@ -1,116 +1,409 @@
 /*
- * Free MusicDock Liquid Glass tokens 与基础材质。
- * 视觉语言参考 bilalgursen/liquid-glass；Vue 实现不依赖 React/WebGL。
+ * Free MusicDock Liquid Glass · 令牌与材质。
+ * 视觉语言参考 bilalgursen/liquid-glass 的光学模型与 scrolltide「Inlet」的紫色玻璃，
+ * 以 Chromium 原生能力实现：SVG 位移折射 + 分层光照 + 欠阻尼弹簧，不依赖 WebGL。
+ *
+ * 结构：主题只提供调色板（--color-primary / --color-font 与一张场景图），
+ * 材质令牌按明暗两种 scheme 推导——
+ *   dark  ：白即"光"。玻璃是白色叠层，选中项是纯白，阴影是场景底色。
+ *   light ：墨即"重音"。玻璃是白色磨砂，选中项是墨色，阴影由墨色着色。
  */
 
+/* ---------- 可过渡的自定义属性 ---------- */
+
+/* 指针在玻璃内的位置：注册为可过渡，镜圈高光因此"滑"向指针。
+   三个高光变量都必须 inherits: true——它们在 ::before / ::after 里使用，
+   不继承的话伪元素只能拿到初始值，高光永远是死的。 */
+@property --fmd-pointer-x {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+
+@property --fmd-pointer-y {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+/* 指针追随光的强度（悬停 1，离开 0） */
+@property --fmd-glint {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/* 液滴形变：横纵用不同相位的弹簧，玻璃像水滴一样回弹 */
+@property --fmd-sx {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --fmd-sy {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+/* ---------- 与主题无关的令牌 ---------- */
 :root {
-  --fmd-glass-fill: rgb(255 255 255 / 0.58);
-  --fmd-glass-clear: rgb(255 255 255 / 0.16);
-  --fmd-glass-active: rgb(255 255 255 / 0.78);
-  --fmd-surface-solid: #f5f5f7;
-  --fmd-edge: rgb(255 255 255 / 0.72);
-  --fmd-edge-dark: rgb(30 41 59 / 0.09);
-  --fmd-shadow: rgb(38 45 78 / 0.13);
-  --fmd-foreground: rgb(24 27 42 / 0.94);
-  --fmd-muted: rgb(53 58 78 / 0.76);
+  /* 主题调色板入口。墨色取 --color-1000（主题的前景色阶），不能读 --color-font：
+     liquid.css 把 --color-font 桥接到 --fmd-foreground，会与下面的推导成环，整组文字色失效 */
   --fmd-accent: var(--color-primary, #7367f0);
+  --fmd-ink: var(--color-1000, rgb(20 20 24));
+  /* 场景基色由场景渲染写入；这里是场景就绪前、以及图片主题的兜底 */
+  --fmd-app-base: #0c0e18;
+  --fmd-scene-top: color-mix(in srgb, var(--fmd-accent) 30%, var(--fmd-app-base));
+  --fmd-scene-mid: color-mix(in srgb, var(--fmd-accent) 16%, var(--fmd-app-base));
+  --fmd-scene-bottom: var(--fmd-app-base);
+  --fmd-app-bg: var(--fmd-scene-bottom);
+
   --fmd-on: #34c759;
-  --fmd-destructive: #ff383c;
-  --fmd-selection: rgb(24 27 42 / 0.08);
-  --fmd-panel: rgb(255 255 255 / 0.34);
-  --fmd-panel-hover: rgb(255 255 255 / 0.52);
-  --fmd-app-bg: #edf0f7;
-  --fmd-aurora-a: color-mix(in srgb, var(--fmd-accent) 52%, #9a8cff);
-  --fmd-aurora-b: #77d6ed;
-  --fmd-aurora-c: #f3b8d2;
-  --fmd-pointer-x: 50%;
-  --fmd-pointer-y: 0%;
+  --fmd-destructive: #ff453a;
+  --fmd-warm: #f0a850;
+  --fmd-warm-ink: #2a1804;
+  --fmd-accent-grad: linear-gradient(160deg, color-mix(in srgb, var(--fmd-accent) 72%, #fff), var(--fmd-accent) 72%, color-mix(in srgb, var(--fmd-accent) 82%, #000));
+  --fmd-glow: color-mix(in srgb, var(--fmd-accent) 38%, transparent);
+  /* 兼容旧名：播放详情页的氛围光仍从这两个变量取色 */
+  --fmd-aurora-a: var(--fmd-accent);
+  --fmd-aurora-b: var(--fmd-warm);
 
-  --fmd-blur: 22px;
+  /* 材质参数 */
+  --fmd-blur: 18px;
   --fmd-saturate: 1.65;
-  --fmd-brightness: 1.04;
-  --fmd-rim-shine: 0.65;
+  --fmd-brightness: 1.03;
+  /* 封面色晕的雾化半径（图片滤镜，不是玻璃材质） */
+  --fmd-cover-blur: 26px;
 
+  /* 形状 */
   --fmd-radius-sm: 10px;
   --fmd-radius-md: 16px;
   --fmd-radius-lg: 24px;
   --fmd-radius-pill: 999px;
+
+  /* 动效：欠阻尼弹簧按 ω/ζ 预采样为 linear() */
   --fmd-ease: cubic-bezier(0.22, 0.68, 0, 1.01);
+  --fmd-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --fmd-spring: cubic-bezier(0.2, 0.9, 0.25, 1.18);
+  /* 按压：ω16 ζ0.60，过冲 9.5% */
+  --fmd-spring-press: linear(0% 0, 2.5% 0.013, 5% 0.049, 7.5% 0.103, 10% 0.169, 12.5% 0.245, 15% 0.326, 17.5% 0.41, 20% 0.493, 22.5% 0.574, 25% 0.651, 27.5% 0.723, 30% 0.789, 32.5% 0.848, 35% 0.9, 37.5% 0.946, 40% 0.984, 42.5% 1.016, 45% 1.041, 47.5% 1.061, 50% 1.076, 52.5% 1.086, 55% 1.092, 57.5% 1.095, 60% 1.094, 62.5% 1.092, 65% 1.087, 67.5% 1.081, 70% 1.074, 72.5% 1.067, 75% 1.059, 77.5% 1.051, 80% 1.043, 82.5% 1.036, 85% 1.029, 87.5% 1.022, 90% 1.016, 92.5% 1.011, 95% 1.007, 97.5% 1.003, 100% 1);
+  /* 液滴横向：ω17 ζ0.42 */
+  --fmd-spring-x: linear(0% 0, 2.5% 0.021, 5% 0.079, 7.5% 0.166, 10% 0.273, 12.5% 0.392, 15% 0.517, 17.5% 0.641, 20% 0.76, 22.5% 0.869, 25% 0.966, 27.5% 1.048, 30% 1.115, 32.5% 1.166, 35% 1.202, 37.5% 1.224, 40% 1.233, 42.5% 1.231, 45% 1.22, 47.5% 1.201, 50% 1.178, 52.5% 1.15, 55% 1.121, 57.5% 1.092, 60% 1.064, 62.5% 1.038, 65% 1.014, 67.5% 0.994, 70% 0.977, 72.5% 0.964, 75% 0.955, 77.5% 0.949, 80% 0.946, 82.5% 0.946, 85% 0.948, 87.5% 0.952, 90% 0.957, 92.5% 0.963, 95% 0.97, 97.5% 0.976, 100% 1);
+  /* 液滴纵向：ω12 ζ0.34，与横向反相 */
+  --fmd-spring-y: linear(0% 0, 2.5% 0.019, 5% 0.071, 7.5% 0.151, 10% 0.251, 12.5% 0.366, 15% 0.49, 17.5% 0.617, 20% 0.742, 22.5% 0.861, 25% 0.97, 27.5% 1.066, 30% 1.148, 32.5% 1.214, 35% 1.263, 37.5% 1.297, 40% 1.316, 42.5% 1.321, 45% 1.314, 47.5% 1.296, 50% 1.269, 52.5% 1.236, 55% 1.198, 57.5% 1.158, 60% 1.118, 62.5% 1.078, 65% 1.04, 67.5% 1.005, 70% 0.975, 72.5% 0.95, 75% 0.929, 77.5% 0.914, 80% 0.903, 82.5% 0.898, 85% 0.897, 87.5% 0.9, 90% 0.906, 92.5% 0.915, 95% 0.926, 97.5% 0.938, 100% 1);
+  /* 入场：ω9 ζ0.62 */
+  --fmd-spring-arrive: linear(0% 0, 2.5% 0.012, 5% 0.046, 7.5% 0.096, 10% 0.158, 12.5% 0.229, 15% 0.305, 17.5% 0.384, 20% 0.464, 22.5% 0.541, 25% 0.615, 27.5% 0.685, 30% 0.75, 32.5% 0.809, 35% 0.861, 37.5% 0.908, 40% 0.948, 42.5% 0.982, 45% 1.01, 47.5% 1.033, 50% 1.051, 52.5% 1.064, 55% 1.074, 57.5% 1.08, 60% 1.083, 62.5% 1.083, 65% 1.082, 67.5% 1.079, 70% 1.074, 72.5% 1.069, 75% 1.063, 77.5% 1.056, 80% 1.05, 82.5% 1.043, 85% 1.037, 87.5% 1.03, 90% 1.025, 92.5% 1.019, 95% 1.015, 97.5% 1.01, 100% 1);
 
   --fmd-control-sm: 28px;
   --fmd-control-md: 32px;
   --fmd-control-lg: 40px;
+
+  /* 材质皮肤：玻璃 / 下沉 / 面板。页面级面板在 liquid.css 里直接引用，保证只有一份材质定义 */
+  --fmd-glass-skin: linear-gradient(180deg, var(--fmd-glass-top), var(--fmd-glass-bottom));
+  --fmd-glass-hover-skin: linear-gradient(180deg, var(--fmd-glass-hover-top), var(--fmd-glass-hover-bottom));
+  /* 玻璃的磨砂链不做成令牌：custom property 里的 var() 在声明处（:root）就已求值，
+     元素级的 --fmd-lens / --fmd-blur 进不来——透镜会静默失效。统一写在 .fmd-glass 规则里。 */
+  --fmd-glass-light:
+    inset 0 1px 0 var(--fmd-rim-top),
+    inset 0 0 0 1px var(--fmd-rim),
+    inset 0 -12px 20px -12px var(--fmd-inner-shade),
+    0 0 0 1px var(--fmd-rim-outer),
+    0 1px 1px var(--fmd-shadow-near),
+    0 12px 30px -12px var(--fmd-shadow);
+  --fmd-recessed-skin: linear-gradient(180deg, var(--fmd-recessed-top), var(--fmd-recessed-bottom));
+  --fmd-recessed-light:
+    inset 0 1px 2px color-mix(in srgb, var(--fmd-shadow) 80%, transparent),
+    inset 0 0 0 1px var(--fmd-recessed-rim),
+    0 1px 0 var(--fmd-recessed-rim);
+  --fmd-sheet-skin:
+    linear-gradient(180deg, var(--fmd-sheet-sheen), transparent 150px),
+    var(--fmd-sheet);
+  /* 磨砂面板不挂透镜，只有模糊：可以安全地做成根令牌 */
+  --fmd-sheet-frost: blur(40px) saturate(var(--fmd-saturate));
+  --fmd-sheet-light:
+    inset 0 1px 0 var(--fmd-sheet-rim-top),
+    inset 0 0 0 1px var(--fmd-sheet-rim),
+    inset 0 -40px 60px -40px var(--fmd-inner-shade),
+    0 2px 4px color-mix(in srgb, var(--fmd-shadow) 45%, transparent),
+    0 28px 64px -20px var(--fmd-shadow);
+  --fmd-hi-skin: linear-gradient(180deg, var(--fmd-hi), var(--fmd-hi-2));
+  --fmd-hi-light:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    inset 0 -1px 0 color-mix(in srgb, var(--fmd-accent) 22%, transparent),
+    0 10px 26px -8px var(--fmd-hi-shadow),
+    0 12px 26px -10px var(--fmd-shadow);
 }
 
+/* ---------- 暗色 scheme：白即"光" ---------- */
+:root,
 [data-theme='dark'] {
-  --fmd-glass-fill: rgb(27 29 44 / 0.64);
-  --fmd-glass-clear: rgb(255 255 255 / 0.09);
-  --fmd-glass-active: rgb(54 56 76 / 0.76);
-  --fmd-surface-solid: #1c1c1e;
-  --fmd-edge: rgb(255 255 255 / 0.2);
-  --fmd-edge-dark: rgb(0 0 0 / 0.28);
-  --fmd-shadow: rgb(0 0 0 / 0.42);
-  --fmd-foreground: rgb(248 249 255 / 0.96);
-  --fmd-muted: rgb(220 223 241 / 0.68);
-  --fmd-on: #30d158;
-  --fmd-destructive: #ff4245;
-  --fmd-selection: rgb(255 255 255 / 0.09);
-  --fmd-panel: rgb(19 21 34 / 0.46);
-  --fmd-panel-hover: rgb(38 40 58 / 0.6);
-  --fmd-app-bg: #0d0f19;
-  --fmd-aurora-a: #6557c8;
-  --fmd-aurora-b: #246b84;
-  --fmd-aurora-c: #693c64;
+  color-scheme: dark;
+  --fmd-app-base: #0c0e18;
+  --fmd-foreground: color-mix(in srgb, var(--fmd-ink) 94%, transparent);
+  --fmd-muted: color-mix(in srgb, var(--fmd-ink) 62%, transparent);
+  --fmd-faint: color-mix(in srgb, var(--fmd-ink) 40%, transparent);
+  --fmd-hi: #ffffff;
+  /* 歌词：未唱的行退到背景里，正在唱/已唱的全亮 */
+  --fmd-lrc-idle: color-mix(in srgb, var(--fmd-ink) 50%, transparent);
+  --fmd-lrc-on: var(--fmd-ink);
+  --fmd-hi-2: #ece7fb;
+  --fmd-hi-ink: #1a1330;
+  --fmd-hi-shadow: rgb(255 255 255 / 0.32);
+  /* 作为文字用的主题色：暗色下主题色压在同类底色上对比不足，往白色提一档 */
+  --fmd-accent-ink: color-mix(in srgb, var(--fmd-accent) 52%, #fff);
+
+  --fmd-saturate: 1.65;
+  --fmd-brightness: 1.03;
+  --fmd-glass-top: rgb(255 255 255 / 0.11);
+  --fmd-glass-bottom: rgb(255 255 255 / 0.03);
+  --fmd-glass-hover-top: rgb(255 255 255 / 0.19);
+  --fmd-glass-hover-bottom: rgb(255 255 255 / 0.06);
+  --fmd-glass-fill: rgb(255 255 255 / 0.07);
+  --fmd-glass-clear: rgb(255 255 255 / 0.03);
+  --fmd-glass-active: rgb(255 255 255 / 0.17);
+
+  --fmd-rim: rgb(255 255 255 / 0.13);
+  --fmd-rim-top: rgb(255 255 255 / 0.4);
+  --fmd-rim-outer: transparent;
+  /* 镜圈：定向光，上缘最亮、右侧次之、下缘一线回光 */
+  --fmd-ring: conic-gradient(
+    from 200deg at 50% 50%,
+    rgb(255 255 255 / 0.07),
+    rgb(255 255 255 / 0.5) 8%,
+    rgb(255 255 255 / 0.66) 14%,
+    rgb(255 255 255 / 0.22) 28%,
+    rgb(255 255 255 / 0.05) 44%,
+    rgb(255 255 255 / 0.03) 55%,
+    rgb(255 255 255 / 0.13) 66%,
+    rgb(255 255 255 / 0.04) 100%
+  );
+
+  --fmd-inner-shade: color-mix(in srgb, var(--fmd-scene-bottom) 70%, transparent);
+  --fmd-recessed-top: rgb(from var(--fmd-scene-bottom) r g b / 0.9);
+  --fmd-recessed-bottom: rgb(from var(--fmd-scene-bottom) r g b / 0.72);
+  --fmd-recessed-rim: rgb(255 255 255 / 0.09);
+
+  --fmd-sheet: rgb(from var(--fmd-scene-bottom) r g b / 0.58);
+  --fmd-sheet-sheen: rgb(255 255 255 / 0.075);
+  --fmd-sheet-rim: rgb(255 255 255 / 0.09);
+  --fmd-sheet-rim-top: rgb(255 255 255 / 0.3);
+  --fmd-panel: var(--fmd-sheet);
+  --fmd-panel-hover: rgb(255 255 255 / 0.08);
+  --fmd-surface-solid: var(--fmd-scene-bottom);
+
+  --fmd-shadow: rgb(from var(--fmd-scene-bottom) r g b / 0.66);
+  --fmd-shadow-near: color-mix(in srgb, var(--fmd-shadow) 55%, transparent);
+  --fmd-edge: var(--fmd-rim);
+  --fmd-edge-dark: rgb(255 255 255 / 0.08);
+  --fmd-line: rgb(255 255 255 / 0.08);
+  --fmd-selection: rgb(255 255 255 / 0.055);
+  --fmd-pill: rgb(255 255 255 / 0.1);
+  --fmd-pill-ink: var(--fmd-muted);
+  --fmd-well: rgb(255 255 255 / 0.035);
+  --fmd-track: rgb(255 255 255 / 0.14);
 }
 
+/* ---------- 亮色 scheme：墨即"重音" ---------- */
+[data-theme='light'] {
+  color-scheme: light;
+  --fmd-app-base: #eef1f5;
+  --fmd-foreground: var(--fmd-ink);
+  --fmd-muted: color-mix(in srgb, var(--fmd-ink) 66%, transparent);
+  --fmd-faint: color-mix(in srgb, var(--fmd-ink) 46%, transparent);
+  --fmd-lrc-idle: color-mix(in srgb, var(--fmd-ink) 52%, transparent);
+  --fmd-lrc-on: var(--fmd-ink);
+  --fmd-hi: color-mix(in srgb, var(--fmd-ink) 88%, #000);
+  --fmd-hi-2: color-mix(in srgb, var(--fmd-ink) 74%, #000);
+  --fmd-hi-ink: #ffffff;
+  --fmd-hi-shadow: color-mix(in srgb, var(--fmd-ink) 30%, transparent);
+  --fmd-accent-ink: var(--fmd-accent);
+
+  --fmd-saturate: 1.5;
+  --fmd-brightness: 1.05;
+  --fmd-glass-top: rgb(255 255 255 / 0.66);
+  --fmd-glass-bottom: rgb(255 255 255 / 0.36);
+  --fmd-glass-hover-top: rgb(255 255 255 / 0.84);
+  --fmd-glass-hover-bottom: rgb(255 255 255 / 0.56);
+  --fmd-glass-fill: rgb(255 255 255 / 0.5);
+  --fmd-glass-clear: rgb(255 255 255 / 0.3);
+  --fmd-glass-active: rgb(255 255 255 / 0.86);
+
+  --fmd-rim: rgb(255 255 255 / 0.95);
+  --fmd-rim-top: #fff;
+  --fmd-rim-outer: color-mix(in srgb, var(--fmd-ink) 11%, transparent);
+  --fmd-ring: conic-gradient(
+    from 200deg at 50% 50%,
+    rgb(255 255 255 / 0.5),
+    rgb(255 255 255 / 0.95) 8%,
+    #fff 14%,
+    rgb(255 255 255 / 0.8) 28%,
+    rgb(255 255 255 / 0.5) 44%,
+    rgb(255 255 255 / 0.4) 55%,
+    rgb(255 255 255 / 0.7) 66%,
+    rgb(255 255 255 / 0.45) 100%
+  );
+
+  --fmd-inner-shade: color-mix(in srgb, var(--fmd-ink) 9%, transparent);
+  --fmd-recessed-top: color-mix(in srgb, var(--fmd-ink) 7.5%, transparent);
+  --fmd-recessed-bottom: color-mix(in srgb, var(--fmd-ink) 4.5%, transparent);
+  --fmd-recessed-rim: rgb(255 255 255 / 0.55);
+
+  --fmd-sheet: rgb(255 255 255 / 0.6);
+  --fmd-sheet-sheen: rgb(255 255 255 / 0.55);
+  --fmd-sheet-rim: rgb(255 255 255 / 0.9);
+  --fmd-sheet-rim-top: #fff;
+  --fmd-panel: var(--fmd-sheet);
+  --fmd-panel-hover: rgb(255 255 255 / 0.74);
+  --fmd-surface-solid: color-mix(in srgb, var(--fmd-ink) 5%, #fff);
+
+  --fmd-shadow: color-mix(in srgb, var(--fmd-ink) 24%, transparent);
+  --fmd-shadow-near: color-mix(in srgb, var(--fmd-shadow) 55%, transparent);
+  --fmd-edge: var(--fmd-rim);
+  --fmd-edge-dark: color-mix(in srgb, var(--fmd-ink) 9%, transparent);
+  --fmd-line: color-mix(in srgb, var(--fmd-ink) 8%, transparent);
+  --fmd-selection: color-mix(in srgb, var(--fmd-ink) 5%, transparent);
+  --fmd-pill: color-mix(in srgb, var(--fmd-ink) 7%, transparent);
+  --fmd-pill-ink: var(--fmd-muted);
+  --fmd-well: color-mix(in srgb, var(--fmd-ink) 4%, transparent);
+  --fmd-track: color-mix(in srgb, var(--fmd-ink) 12%, transparent);
+}
+
+/* ---------- 材质：清玻璃（导航片、按钮、悬浮控件、播放坞） ---------- */
 .fmd-glass {
+  --fmd-pointer-x: 50%;
+  --fmd-pointer-y: 0%;
+  --fmd-glint: 0;
   position: relative;
   border-radius: var(--fmd-radius-md);
-  background-color: var(--fmd-glass-fill);
-  -webkit-backdrop-filter: blur(var(--fmd-blur)) brightness(var(--fmd-brightness)) saturate(var(--fmd-saturate));
-  backdrop-filter: blur(var(--fmd-blur)) brightness(var(--fmd-brightness)) saturate(var(--fmd-saturate));
-  box-shadow:
-    inset 0 0 0 1px var(--fmd-edge),
-    inset 0 1px 0 rgb(255 255 255 / var(--fmd-rim-shine)),
-    0 10px 30px var(--fmd-shadow);
+  background: var(--fmd-glass-skin);
+  /* 在元素上求值：有透镜时磨砂由滤镜内的 feGaussianBlur 负责，没有则回退为纯模糊 */
+  -webkit-backdrop-filter: var(--fmd-lens, blur(var(--fmd-blur))) saturate(var(--fmd-saturate)) brightness(var(--fmd-brightness));
+  backdrop-filter: var(--fmd-lens, blur(var(--fmd-blur))) saturate(var(--fmd-saturate)) brightness(var(--fmd-brightness));
+  box-shadow: var(--fmd-glass-light);
   color: var(--fmd-foreground);
   contain: paint;
 }
 
-/* 镜面顶部高光与随指针流动的折射光，不改变布局与命中区域。 */
+/* 镜圈：定向光 + 追随指针的高光弧（mask 挖出 1px 环） */
 .fmd-glass::before {
   position: absolute;
   inset: 0;
+  padding: 1px;
   border-radius: inherit;
   background:
     radial-gradient(
-      140% 100% at var(--fmd-pointer-x) var(--fmd-pointer-y),
-      rgb(255 255 255 / 0.24) 0%,
-      rgb(255 255 255 / 0.06) 34%,
-      transparent 66%
-    );
+      150px 150px at var(--fmd-pointer-x) var(--fmd-pointer-y),
+      rgb(255 255 255 / calc(var(--fmd-glint) * 0.92)),
+      transparent 72%
+    ),
+    var(--fmd-ring);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
   content: '';
-  opacity: 0.66;
   pointer-events: none;
-  transition: opacity 220ms var(--fmd-ease);
+  transition:
+    --fmd-pointer-x 280ms var(--fmd-ease-out),
+    --fmd-pointer-y 280ms var(--fmd-ease-out),
+    --fmd-glint 320ms var(--fmd-ease);
 }
 
+/* 内面柔光：随指针移动的一小片"捕获光" */
 .fmd-glass::after {
   position: absolute;
   inset: 1px;
   border-radius: inherit;
-  background: linear-gradient(145deg, rgb(255 255 255 / 0.15), transparent 28%, transparent 72%, rgb(255 255 255 / 0.06));
+  background: radial-gradient(
+    62% 62% at var(--fmd-pointer-x) var(--fmd-pointer-y),
+    rgb(255 255 255 / calc(var(--fmd-glint) * 0.085)),
+    transparent 72%
+  );
   content: '';
   pointer-events: none;
 }
 
-.fmd-glass--clear {
-  background-color: var(--fmd-glass-clear);
+.fmd-glass:hover {
+  --fmd-glint: 1;
 }
 
+/* 可交互：悬停提亮，横纵异相弹簧让玻璃像水滴一样回弹 */
+.fmd-glass--interactive {
+  cursor: pointer;
+  user-select: none;
+  transform: scale(var(--fmd-sx), var(--fmd-sy));
+  transition:
+    --fmd-sx 520ms var(--fmd-spring-x),
+    --fmd-sy 660ms var(--fmd-spring-y),
+    background-image 260ms var(--fmd-ease),
+    color 200ms var(--fmd-ease),
+    box-shadow 260ms var(--fmd-ease);
+}
+
+.fmd-glass--interactive:hover {
+  background: var(--fmd-glass-hover-skin);
+  --fmd-sx: 1.035;
+  --fmd-sy: 1.018;
+}
+
+.fmd-glass--interactive:active {
+  --fmd-sx: 0.955;
+  --fmd-sy: 0.955;
+  transition:
+    --fmd-sx 180ms var(--fmd-ease-out),
+    --fmd-sy 180ms var(--fmd-ease-out);
+}
+
+/* 主播放坞：更深一档的磨砂与投影 */
+.fmd-glass--hero {
+  --fmd-blur: 26px;
+  --fmd-glass-light:
+    inset 0 1px 0 var(--fmd-rim-top),
+    inset 0 0 0 1px var(--fmd-rim),
+    inset 0 -18px 28px -16px var(--fmd-inner-shade),
+    0 2px 4px var(--fmd-shadow-near),
+    0 24px 56px -16px var(--fmd-shadow);
+}
+
+/* 下沉式：搜索框、输入框——比周围更暗、带内阴影 */
+.fmd-glass--recessed {
+  background: var(--fmd-recessed-skin);
+  box-shadow: var(--fmd-recessed-light);
+}
+
+.fmd-glass--recessed::before {
+  background: var(--fmd-ring);
+  opacity: 0.35;
+}
+
+.fmd-glass--recessed::after {
+  content: none;
+}
+
+/* 选中/按下态：由组件在需要时覆盖填充 */
 .fmd-glass--active {
-  background-color: var(--fmd-glass-active);
+  background: var(--fmd-glass-active);
+}
+
+.fmd-glass--clear {
+  background: var(--fmd-glass-clear);
+}
+
+/* "光"与"重音"：选中项、主按钮。暗色下是纯白，亮色下是墨色 */
+.fmd-hi {
+  background: var(--fmd-hi-skin);
+  color: var(--fmd-hi-ink);
+  box-shadow: var(--fmd-hi-light);
+}
+
+/* ---------- 材质：磨砂面板（内容区、侧栏、设置页） ---------- */
+.fmd-sheet {
+  border-radius: var(--fmd-radius-lg);
+  background: var(--fmd-sheet-skin);
+  -webkit-backdrop-filter: var(--fmd-sheet-frost);
+  backdrop-filter: var(--fmd-sheet-frost);
+  box-shadow: var(--fmd-sheet-light);
 }
 
 .fmd-radius-sm { border-radius: var(--fmd-radius-sm); }
@@ -119,29 +412,33 @@
 .fmd-radius-pill { border-radius: var(--fmd-radius-pill); }
 
 .fmd-glass:focus-visible,
+.fmd-sheet:focus-visible,
 .fmd-focusable:focus-visible {
   outline: 2px solid var(--fmd-accent);
   outline-offset: 3px;
 }
 
 @supports (corner-shape: squircle) {
-  .fmd-glass { corner-shape: squircle; }
+  .fmd-glass,
+  .fmd-sheet {
+    corner-shape: squircle;
+  }
 }
 
-html.disableTransparent .fmd-glass:not(.glass-button--primary, .glass-button--destructive, .glass-button--ghost) {
-  background-color: var(--fmd-surface-solid);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+/* 透镜滤镜定义容器：不渲染、不参与命中 */
+.fmd-lens-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-html.disableTransparent .fmd-glass::before,
-html.disableTransparent .fmd-glass::after {
-  display: none;
-}
-
+/* ---------- 降级：系统"降低透明度"或"增强对比"时回到实底 ---------- */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .fmd-glass:not(.glass-button--primary, .glass-button--destructive, .glass-button--ghost) {
-    background-color: var(--fmd-surface-solid);
+  .fmd-glass,
+  .fmd-sheet {
+    background: var(--fmd-surface-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -153,7 +450,8 @@ html.disableTransparent .fmd-glass::after {
 }
 
 @media (prefers-contrast: more) {
-  .fmd-glass {
+  .fmd-glass,
+  .fmd-sheet {
     box-shadow:
       inset 0 0 0 1px var(--fmd-foreground),
       0 1px 3px var(--fmd-shadow);
@@ -162,7 +460,14 @@ html.disableTransparent .fmd-glass::after {
 
 @media (prefers-reduced-motion: reduce) {
   .fmd-glass,
-  .fmd-glass::before {
+  .fmd-glass::before,
+  .fmd-glass--interactive {
     transition: none;
+  }
+
+  .fmd-glass--interactive:hover,
+  .fmd-glass--interactive:active {
+    --fmd-sx: 1;
+    --fmd-sy: 1;
   }
 }

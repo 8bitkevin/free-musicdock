@@ -7,77 +7,120 @@ import { createThemeColors } from './utils.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
+// 窗口控制按钮沿用系统红黄绿，四套主题通用
+const controlBtns = {
+  '--color-btn-hide': '#28c840',
+  '--color-btn-min': '#febc2e',
+  '--color-btn-close': '#ff5f57',
+}
+
+/*
+ * 每套主题 = 一个场景（scene）+ 一个主色。
+ * scene 是背景画布的光斑构图，坐标为窗口宽高比例，由渲染端渲染成图片：
+ * - top/mid/bottom：画布自上而下的基色，上亮下暗，给出纵深
+ * - blobs：手工摆放的大光斑 [cx, cy, rx, ry, 颜色, 强度]
+ * - glow/warm：散景光点的冷色与暖色，warmShare 为暖色占比
+ * - scheme 决定材质的推导方式：dark 下"白即光"，light 下"墨即重音"
+ * 自定义主题没有 scene，由 deriveScene 按主色派生。
+ */
 const defaultThemes = [
+  {
+    id: 'purple',
+    name: '紫气东来',
+    isDark: true,
+    isDarkFont: false,
+    scene: {
+      scheme: 'dark', seed: 7, bokeh: 26,
+      top: '#5d42a8', mid: '#3a2872', bottom: '#1a1240',
+      glow: '#d4c6ff', warm: '#f2ab80', warmShare: 0.26,
+      blobs: [
+        [0.0, -0.06, 0.36, 0.46, '#e8a07a', 0.15],
+        [0.66, 0.04, 0.5, 0.5, '#8f6cf5', 0.36],
+        [1.04, 0.5, 0.4, 0.56, '#6a48e0', 0.38],
+        [-0.06, 0.46, 0.3, 0.3, '#b060f0', 0.2],
+        [0.14, 1.0, 0.5, 0.34, '#c46cf2', 0.26],
+        [0.92, 1.04, 0.42, 0.3, '#5d7cf5', 0.24],
+      ],
+    },
+    config: {
+      primary: 'rgb(124, 92, 226)',
+      font: 'rgb(247, 244, 255)',
+      '--color-app-background': 'transparent',
+      '--color-main-background': 'transparent',
+      '--color-nav-font': 'var(--color-primary)',
+      '--background-image': 'none',
+      '--background-image-position': 'center',
+      '--background-image-size': 'cover',
+      ...controlBtns,
+      '--color-badge-primary': 'var(--color-primary)',
+      '--color-badge-secondary': '#f0a850',
+      '--color-badge-tertiary': '#c46cf2',
+    },
+  },
+  {
+    id: 'black',
+    name: '暗夜流光',
+    isDark: true,
+    isDarkFont: false,
+    scene: {
+      scheme: 'dark', seed: 23, bokeh: 24,
+      top: '#232a40', mid: '#151a2c', bottom: '#0a0c15',
+      glow: '#a9bcff', warm: '#f0b070', warmShare: 0.16,
+      blobs: [
+        [0.0, -0.06, 0.34, 0.44, '#e8a04a', 0.09],
+        [0.66, 0.04, 0.5, 0.5, '#2f5fe0', 0.34],
+        [1.04, 0.5, 0.4, 0.56, '#12a594', 0.3],
+        [-0.06, 0.46, 0.3, 0.3, '#4a5fd8', 0.2],
+        [0.14, 1.0, 0.5, 0.34, '#5d6cf5', 0.26],
+        [0.92, 1.04, 0.42, 0.3, '#1cc8b0', 0.2],
+      ],
+    },
+    config: {
+      primary: 'rgb(109, 140, 255)',
+      font: 'rgb(240, 243, 252)',
+      '--color-app-background': 'transparent',
+      '--color-main-background': 'transparent',
+      '--color-nav-font': 'var(--color-primary)',
+      '--background-image': 'none',
+      '--background-image-position': 'center',
+      '--background-image-size': 'cover',
+      ...controlBtns,
+      '--color-badge-primary': 'var(--color-primary)',
+      '--color-badge-secondary': '#f0b070',
+      '--color-badge-tertiary': '#1cc8b0',
+    },
+  },
   {
     id: 'green',
     name: '绿意盎然',
     isDark: false,
     isDarkFont: false,
-    config: {
-      primary: 'rgb(77, 175, 124)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-700)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'none',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#4baed5',
-      '--color-badge-tertiary': '#e7aa36',
+    scene: {
+      scheme: 'light', seed: 41, bokeh: 30,
+      top: '#eef8f3', mid: '#d3eee3', bottom: '#b2dacd',
+      glow: '#ffffff', warm: '#fff0a8', warmShare: 0.3,
+      blobs: [
+        [0.0, -0.06, 0.36, 0.46, '#f5e684', 0.34],
+        [0.66, 0.04, 0.5, 0.5, '#4fd1a5', 0.5],
+        [1.04, 0.5, 0.4, 0.56, '#4cc0ec', 0.46],
+        [-0.06, 0.46, 0.3, 0.3, '#7fe3c4', 0.34],
+        [0.14, 1.0, 0.5, 0.34, '#1fb58c', 0.4],
+        [0.92, 1.04, 0.42, 0.3, '#6fd3f2', 0.34],
+      ],
     },
-  },
-  {
-    id: 'blue',
-    name: '蓝田生玉',
-    isDark: false,
-    isDarkFont: false,
     config: {
-      primary: 'rgb(52, 152, 219)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-700)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
+      primary: 'rgb(14, 159, 120)',
+      font: 'rgb(15, 35, 28)',
+      '--color-app-background': 'transparent',
+      '--color-main-background': 'transparent',
       '--color-nav-font': 'var(--color-primary)',
       '--background-image': 'none',
       '--background-image-position': 'center',
       '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
+      ...controlBtns,
       '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#5cbf9b',
-      '--color-badge-tertiary': '#5cbf9b',
-    },
-  },
-  {
-    id: 'blue_plus',
-    name: '蛋雅深蓝',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(77, 131, 175)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-600)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'none',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': 'rgba(66.6, 150.7, 171, 1)',
-      '--color-badge-tertiary': 'rgba(54, 196, 231, 1)',
+      '--color-badge-secondary': '#e09a1a',
+      '--color-badge-tertiary': '#2aa9d6',
     },
   },
   {
@@ -85,303 +128,46 @@ const defaultThemes = [
     name: '橙黄橘绿',
     isDark: false,
     isDarkFont: false,
+    scene: {
+      scheme: 'light', seed: 65, bokeh: 30,
+      top: '#fdf4ec', mid: '#fbe2d4', bottom: '#f5c9b4',
+      glow: '#ffffff', warm: '#ffe6a0', warmShare: 0.4,
+      blobs: [
+        [0.0, -0.06, 0.36, 0.46, '#ffd76b', 0.42],
+        [0.66, 0.04, 0.5, 0.5, '#ff9e6b', 0.5],
+        [1.04, 0.5, 0.4, 0.56, '#f4709f', 0.4],
+        [-0.06, 0.46, 0.3, 0.3, '#ffb98a', 0.36],
+        [0.14, 1.0, 0.5, 0.34, '#ff7a59', 0.4],
+        [0.92, 1.04, 0.42, 0.3, '#ffc06e', 0.36],
+      ],
+    },
     config: {
-      primary: 'rgb(245, 171, 53)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-700)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
+      primary: 'rgb(224, 90, 43)',
+      font: 'rgb(43, 23, 15)',
+      '--color-app-background': 'transparent',
+      '--color-main-background': 'transparent',
       '--color-nav-font': 'var(--color-primary)',
       '--background-image': 'none',
       '--background-image-position': 'center',
       '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
+      ...controlBtns,
       '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#9ed458',
-      '--color-badge-tertiary': '#9ed458',
-    },
-  },
-  {
-    id: 'red',
-    name: '热情似火',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(214, 69, 65)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-700)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'none',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#dfbb6b',
-      '--color-badge-tertiary': '#dfbb6b',
-    },
-  },
-  {
-    id: 'pink',
-    name: '粉装玉琢',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(241, 130, 141)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-700)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'none',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#f5b684',
-      '--color-badge-tertiary': '#f5b684',
-    },
-  },
-  {
-    id: 'purple',
-    name: '重斤球紫',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(155, 89, 182)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-700)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'none',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#e5a39f',
-      '--color-badge-tertiary': '#e5a39f',
-    },
-  },
-  {
-    id: 'grey',
-    name: '灰常美丽',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(108, 122, 137)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-700)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'none',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#b19b9f',
-      '--color-badge-tertiary': '#b19b9f',
-    },
-  },
-  {
-    id: 'ming',
-    name: '青出于黑',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(51, 110, 123)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-700)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'none',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#6376a2',
-      '--color-badge-tertiary': '#6376a2',
-    },
-  },
-  {
-    id: 'blue2',
-    name: '清热板蓝',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(79, 98, 208)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'var(--color-primary-light-600-alpha-700)',
-      '--color-main-background': 'rgba(255, 255, 255, 1)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'none',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#b080db',
-      '--color-badge-tertiary': '#b080db',
-    },
-  },
-  {
-    id: 'black',
-    name: '黑灯瞎火',
-    isDark: true,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(150, 150, 150)',
-      font: 'rgb(229, 229, 229)',
-      '--color-app-background': 'rgba(0, 0, 0, 0)',
-      '--color-main-background': 'rgba(19, 19, 19, 0.9)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'url(./theme_images/landingMoon.png)',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary-dark-200)',
-      '--color-badge-secondary': 'var(--color-primary)',
-      '--color-badge-tertiary': 'var(--color-primary-dark-300)',
-    },
-  },
-  {
-    id: 'mid_autumn',
-    name: '月里嫦娥',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(74, 55, 82)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'rgba(255, 255, 255, 0)',
-      '--color-main-background': 'rgba(255, 255, 255, 0.9)',
-      '--color-nav-font': 'var(--color-primary-light-600)',
-      '--background-image': 'url(./theme_images/jqbg.jpg)',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': '#af9479',
-      '--color-badge-tertiary': '#af9479',
-    },
-  },
-  {
-    id: 'naruto',
-    name: '木叶之村',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(87, 144, 167)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'rgba(255, 255, 255, 0.15)',
-      '--color-main-background': 'rgba(255, 255, 255, 0.8)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'url(./theme_images/myzcbg.jpg)',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': 'var(--color-primary)',
-      '--color-badge-secondary': 'var(--color-primary-light-100)',
-      '--color-badge-tertiary': 'var(--color-primary-light-100)',
-    },
-  },
-  {
-    id: 'china_ink',
-    name: '近墨者黑',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgba(47, 47, 47, 1)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'rgba(255, 255, 255, 0)',
-      '--color-main-background': 'rgba(255, 255, 255, 0.8)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'url(./theme_images/china_ink.jpg)',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-
-      '--color-btn-hide': 'rgba(183, 212, 208, 1)',
-      '--color-btn-min': 'rgba(200, 214, 183, 1)',
-      '--color-btn-close': 'rgba(218, 195, 188, 1)',
-
-      '--color-badge-primary': 'rgba(137, 70, 70, 1)',
-      '--color-badge-secondary': 'rgba(67, 139, 65, 1)',
-      '--color-badge-tertiary': 'rgba(132, 135, 65, 1)',
-    },
-  },
-  {
-    id: 'happy_new_year',
-    name: '新年快乐',
-    isDark: false,
-    isDarkFont: false,
-    config: {
-      primary: 'rgb(192, 57, 43)',
-      font: 'rgb(33, 33, 33)',
-      '--color-app-background': 'rgba(255, 255, 255, 0.15)',
-      '--color-main-background': 'rgba(255, 255, 255, 0.8)',
-      '--color-nav-font': 'var(--color-primary)',
-      '--background-image': 'url(./theme_images/xnkl.png)',
-      '--background-image-position': 'center',
-      '--background-image-size': 'cover',
-
-      '--color-btn-hide': '#3bc2b2',
-      '--color-btn-min': '#85c43b',
-      '--color-btn-close': '#fab4a0',
-
-      '--color-badge-primary': '#7fb575',
-      '--color-badge-secondary': '#dfbb6b',
-      '--color-badge-tertiary': 'var(--color-primary-light-100)',
+      '--color-badge-secondary': '#e0a016',
+      '--color-badge-tertiary': '#e8558c',
     },
   },
 ]
 
-const themes = defaultThemes.map(({ config: { primary, font, ...extInfo }, ...themeInfo }) => {
+const themes = defaultThemes.map(({ config: { primary, font, ...extInfo }, scene, ...themeInfo }) => {
   return {
     ...themeInfo,
     isCustom: false,
     config: {
       themeColors: createThemeColors(primary, font, themeInfo.isDark),
       extInfo,
+      scene,
     },
   }
 })
 
 fs.writeFileSync(path.join(__dirname, 'index.json'), JSON.stringify(themes, null, 2))
-

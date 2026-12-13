@@ -257,7 +257,8 @@ export default {
   &.active {
     border-color: transparent;
     background: color-mix(in srgb, var(--fmd-accent) 13%, transparent);
-    color: var(--fmd-accent);
+    /* 作文字用的主题色按明暗各取一档：暗色下原色压在同类底色上读不清 */
+    color: var(--fmd-accent-ink);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
   }
 }

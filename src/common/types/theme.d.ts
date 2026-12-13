@@ -258,6 +258,29 @@ declare namespace FMD {
     '--color-primary-light-1000-alpha-900': string
   }
 
+  /**
+   * 主题场景：背景画布的光斑构图，由渲染端渲染成一张有景深的背景图。
+   * 内置主题手工调校；自定义主题由 deriveScene 按主色派生。
+   */
+  interface ThemeScene {
+    /** 明暗 scheme：dark 下"白即光"，light 下"墨即重音"，决定材质令牌的推导方式 */
+    scheme: 'dark' | 'light'
+    /** 散景随机种子 */
+    seed: number
+    /** 散景光点数量 */
+    bokeh: number
+    /** 画布自上而下的基色，上亮下暗 */
+    top: string
+    mid: string
+    bottom: string
+    /** 散景的冷色与暖色，warmShare 为暖色占比（0–1） */
+    glow: string
+    warm: string
+    warmShare: number
+    /** 大光斑 [cx, cy, rx, ry, 颜色, 强度]，坐标为窗口宽高比例 */
+    blobs: [number, number, number, number, string, number][]
+  }
+
   interface Theme {
     id: string
     name: string
@@ -285,6 +308,8 @@ declare namespace FMD {
         '--color-badge-tertiary': string
 
       }
+      // 内置主题携带；自定义主题缺省，由渲染端按主色派生
+      scene?: ThemeScene
     }
   }
 

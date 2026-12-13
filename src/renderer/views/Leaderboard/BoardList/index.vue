@@ -118,11 +118,15 @@ defineExpose({ hideMenu: handleMenuClick })
     color: var(--fmd-foreground);
     cursor: pointer;
   }
+  // 当前榜单是一片更亮的玻璃，和导航片的悬停态同一种叠层
   &.active {
     border-color: transparent;
-    background: color-mix(in srgb, var(--fmd-accent) 13%, transparent);
-    color: var(--fmd-accent);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
+    background: var(--fmd-glass-hover-skin);
+    color: var(--fmd-foreground);
+    font-weight: 620;
+    box-shadow:
+      inset 0 1px 0 var(--fmd-rim-top),
+      inset 0 0 0 1px var(--fmd-rim);
   }
   &.selected {
     background-color: var(--color-primary-font-active);

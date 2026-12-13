@@ -269,8 +269,12 @@ export default {
 
 .content {
   position: relative;
-  border-radius: 4px;
-  box-shadow: 0 0 4px rgba(0, 0, 0, .25);
+  // 对话框是压在面板之上的磨砂层，投影比面板更深一级
+  border-radius: var(--fmd-radius-lg);
+  box-shadow:
+    var(--fmd-sheet-light),
+    0 30px 70px -24px var(--fmd-shadow),
+    0 2px 6px var(--fmd-shadow-near);
   overflow: hidden;
   // max-height: 80%;
   // max-width: 76%;
@@ -279,37 +283,64 @@ export default {
   display: flex;
   flex-flow: column nowrap;
   z-index: 100;
-  background-color: var(--color-content-background);
+  background: var(--fmd-sheet-skin);
+  -webkit-backdrop-filter: var(--fmd-sheet-frost);
+  backdrop-filter: var(--fmd-sheet-frost);
 }
 
 .header {
   flex: none;
-  background-color: var(--color-primary-light-100-alpha-100);
   display: flex;
   align-items: center;
   justify-content: flex-end;
   height: 18px;
+  padding-right: 6px;
 
   button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
     border: none;
+    border-radius: var(--fmd-radius-pill);
     cursor: pointer;
-    padding: 4px 7px;
+    padding: 0;
     background-color: transparent;
-    color: var(--color-primary-dark-500-alpha-500);
+    color: var(--fmd-muted);
     outline: none;
-    transition: background-color 0.2s ease;
+    transition:
+      color .18s ease,
+      background-color .18s ease,
+      transform .3s var(--fmd-ease);
     line-height: 0;
 
     svg {
-      height: .7em;
+      height: 9px;
+      fill: currentColor;
     }
 
     &:hover {
-      background-color: var(--color-primary-dark-100-alpha-600);
+      color: var(--fmd-foreground);
+      background-color: var(--fmd-selection);
     }
     &:active {
-      background-color: var(--color-primary-dark-200-alpha-600);
+      background-color: var(--fmd-well);
+      transform: scale(.92);
     }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .content {
+    background: var(--fmd-surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header button {
+    transition: none;
   }
 }
 

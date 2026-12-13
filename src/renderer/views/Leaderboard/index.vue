@@ -1,8 +1,8 @@
 <template>
   <div :class="$style.leaderboard">
-    <GlassSurface :class="[$style.lists, 'fmd-subsidebar']" radius="lg" padding="none">
+    <div :class="[$style.lists, 'fmd-subsidebar']">
       <div :class="$style.listsSelect">
-        <GlassButton :class="$style.sourceButton" variant="ghost" size="sm" block @click="openSourceMenu">
+        <GlassButton :class="$style.sourceButton" size="sm" block @click="openSourceMenu">
           <span :class="$style.sourceLabel">{{ sourceName }}</span>
           <svg :class="$style.sourceIcon" viewBox="0 0 10 6" aria-hidden="true">
             <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
@@ -10,7 +10,7 @@
         </GlassButton>
       </div>
       <BoardList ref="boardListRef" :board-id="boardId" :source="source" @show-menu="$refs.musicListRef?.hideMenu()" />
-    </GlassSurface>
+    </div>
     <div :class="[$style.list, 'fmd-content-panel']">
       <MusicList ref="musicListRef" :source="source" :board-id="boardId" @show-menu="$refs.boardListRef?.hideMenu()" />
     </div>
@@ -35,7 +35,6 @@ import { sourceNames } from '@renderer/store'
 import { useRoute, useRouter } from '@common/utils/vueRouter'
 import GlassButton from '@renderer/components/glass/GlassButton.vue'
 import GlassMenu from '@renderer/components/glass/GlassMenu.vue'
-import GlassSurface from '@renderer/components/glass/GlassSurface.vue'
 
 
 const source = ref('')
@@ -70,7 +69,6 @@ export default {
     MusicList,
     GlassButton,
     GlassMenu,
-    GlassSurface,
   },
   beforeRouteEnter: verifyQueryParams,
   beforeRouteUpdate: verifyQueryParams,
@@ -144,18 +142,18 @@ export default {
   height: calc(100% - 12px);
   display: flex;
   flex-flow: column nowrap;
+  gap: 8px;
+  padding: 10px;
 }
 
 .listsSelect {
   flex: none;
   font-size: 12px;
-  border-bottom: 1px solid var(--fmd-edge);
 }
 
 .sourceButton {
-  border-radius: 0;
-  height: 52px;
-  padding: 0 14px;
+  height: 38px;
+  padding: 0 12px 0 14px;
 }
 
 .sourceLabel {

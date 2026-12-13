@@ -9,7 +9,10 @@ import defaultSetting from '@main/defaultSetting'
 import defaultHotKey from '@common/defaultHotKey'
 import { nativeTheme, powerSaveBlocker } from 'electron'
 import { joinPath } from '@common/utils/nodejs'
-import themes from '@common/theme/index.json'
+import themeJson from '@common/theme/index.json'
+
+// json 推断类型与 FMD.Theme 各有出入（场景键可选性不同），统一按 FMD.Theme 使用。
+const themes = themeJson as FMD.Theme[]
 
 export const parseEnvParams = (argv = process.argv): { cmdParams: FMD.CmdParams, deeplink: string | null } => {
   const cmdParams: FMD.CmdParams = {}

@@ -1,13 +1,12 @@
 <template>
   <button
+    v-lens="lens"
     :type="type"
     :class="classes"
     :disabled="isDisabled"
     :aria-busy="loading ? 'true' : undefined"
     :aria-label="ariaLabel"
     @click="emit('click', $event)"
-    @pointermove="updatePointer"
-    @pointerleave="resetPointer"
   >
     <span v-if="loading" class="glass-button__spinner" aria-hidden="true" />
     <span class="glass-button__content" :class="{ 'glass-button__content--loading': loading }">
@@ -45,21 +44,13 @@ const emit = defineEmits<{
 
 const isDisabled = computed(() => props.disabled || props.loading)
 
-const updatePointer = (event: PointerEvent) => {
-  const target = event.currentTarget as HTMLElement
-  const rect = target.getBoundingClientRect()
-  target.style.setProperty('--fmd-pointer-x', `${event.clientX - rect.left}px`)
-  target.style.setProperty('--fmd-pointer-y', `${event.clientY - rect.top}px`)
-}
-
-const resetPointer = (event: PointerEvent) => {
-  const target = event.currentTarget as HTMLElement
-  target.style.removeProperty('--fmd-pointer-x')
-  target.style.removeProperty('--fmd-pointer-y')
-}
+// 只有 regular 是玻璃：小控件用窄折射带。实色与 ghost 变体不挂透镜。
+const isGlass = computed(() => props.variant == 'regular')
+const lens = computed(() => isGlass.value ? { bevel: 8, blur: 12 } : false)
 
 const classes = computed(() => [
   'fmd-glass',
+  isGlass.value ? 'fmd-glass--interactive' : '',
   'glass-button',
   `glass-button--${props.variant}`,
   `glass-button--${props.size}`,
@@ -80,24 +71,6 @@ const classes = computed(() => [
   font: inherit;
   font-weight: 500;
   line-height: 1;
-  cursor: pointer;
-  transition:
-    background-color 180ms var(--fmd-ease),
-    filter 180ms var(--fmd-ease),
-    transform 240ms var(--fmd-spring);
-}
-
-.glass-button:hover:not(:disabled) {
-  filter: brightness(1.06);
-  transform: scale(1.035);
-}
-
-.glass-button:hover:not(:disabled)::before {
-  opacity: 1;
-}
-
-.glass-button:active:not(:disabled) {
-  transform: scale(0.94);
 }
 
 .glass-button:focus-visible {
@@ -145,31 +118,49 @@ const classes = computed(() => [
   width: 100%;
 }
 
-.glass-button--primary {
-  background-color: var(--fmd-accent);
+/* 实色变体：主色渐变，亮顶边与主题色辉光 */
+.glass-button--primary,
+.glass-button--destructive {
+  background: var(--fmd-accent-grad);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   color: #fff;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.24),
-    0 5px 14px var(--fmd-shadow);
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    inset 0 -1px 0 rgb(0 0 0 / 0.16),
+    0 1px 2px var(--fmd-shadow-near),
+    0 10px 26px -8px var(--fmd-glow);
 }
 
 .glass-button--destructive {
-  background-color: var(--fmd-destructive);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fmd-destructive) 78%, #fff), var(--fmd-destructive) 72%, color-mix(in srgb, var(--fmd-destructive) 84%, #000));
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.24),
-    0 5px 14px var(--fmd-shadow);
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    inset 0 -1px 0 rgb(0 0 0 / 0.16),
+    0 1px 2px var(--fmd-shadow-near),
+    0 10px 26px -8px color-mix(in srgb, var(--fmd-destructive) 40%, transparent);
 }
 
 .glass-button--ghost {
-  background-color: transparent;
+  background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
+}
+
+/* ghost 不带镜圈，悬停才浮出一块底 */
+.glass-button--ghost::before,
+.glass-button--ghost::after {
+  content: none;
+}
+
+.glass-button--ghost:hover {
+  background: var(--fmd-selection);
+}
+
+/* 内联 <use> 图标跟随文字色，否则是默认的纯黑（图标来自插槽，需要 :deep） */
+.glass-button :deep(svg) {
+  fill: currentColor;
 }
 
 .glass-button__content {
@@ -199,10 +190,6 @@ const classes = computed(() => [
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glass-button {
-    transition: none;
-  }
-
   .glass-button__spinner {
     animation: none;
   }

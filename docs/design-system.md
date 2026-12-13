@@ -1,208 +1,268 @@
 # Liquid Glass 设计系统
 
-> 设计参考：[bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)。参考库使用 React 19 与 WebGL2，本项目不直接依赖它；我们保留 Vue 3 + Electron 架构，以 CSS、Vue 组件和指针交互实现同一类镜面、透镜与弹簧语言。
+> 视觉语言参考 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) 的光学模型，以及 scrolltide「Inlet」的紫色玻璃质感。参考库是 React 19 + WebGL2，本项目不依赖它：用 **Chromium 原生能力**（SVG 位移滤镜折射 + 分层光照 + `linear()` 弹簧）实现同一套语言，运行在 Vue 3 + Electron 上。
 
-## 1. 为什么不直接引入参考库
+## 1. 设计立场
 
-- 参考组件依赖 React，本项目是 Vue 3，直接引入会同时增加框架与渲染成本。
-- WebGL 折射不适合铺满整个桌面应用；列表、设置和虚拟滚动区域优先保持清晰与稳定。
-- 我们需要控制 Electron 透明窗口、性能降级与本地字体，封装层必须自己掌握。
-- 结论：**借鉴镜面高光、移动透镜、液态形变与可访问性规则，自建 Vue 组件和全局材质，不新增 React、Tailwind、WebGL 或运行时依赖**。
+- **玻璃只有在有结构的背景上才成立。** 主题首先是一张有景深的场景图，玻璃浮在它上面；平滑的渐变折射不出任何东西。
+- **主题是场景，不是换色。** 每套主题 = 一个主色 + 一个场景（光斑构图）+ 一种明暗 scheme。
+- **少而精。** 只保留四套内置主题，每套手工调校。
+- **不引入 WebGL、不新增运行时依赖**，不复制参考库代码。
+- **空间层次靠材质分工**：清玻璃给控件，磨砂面板给内容，更实的磨砂给弹层。
 
-## 2. 材质模型
+## 2. 空间层次
 
-Liquid Glass 不是单一 `backdrop-filter`，而是六层叠加：
+自下而上四层（见 `src/renderer/styles/liquid.css`）：
+
+| 层 | 元素 | 材质 |
+| --- | --- | --- |
+| 1 场景 | `#fmd-scene` | 主题场景图，一切玻璃的背景 |
+| 2 清玻璃 | 导航片、搜索框、播放坞、播放详情页底栏、regular 按钮 | `.fmd-glass` + `v-lens`，直接浮在场景上 |
+| 3 磨砂面板 | 内容区、页面内次级侧栏、设置页 | `.fmd-content-panel` / `.fmd-subsidebar` / `.fmd-settings-panel` |
+| 4 弹层 | 右键菜单、对话框、底部面板 | 面板材质再实一档，压在面板之上 |
+
+布局尺寸：`#left` 102px（窗口 ≤ 960px 时 82px），`#toolbar` 78px，`#player` 84px，`#view` 左右各 16px。页面工具条（`.fmd-page-toolbar`）不套玻璃，直接排在场景与面板之间。
+
+## 3. 主题 = 调色板 + 场景
+
+### 3.1 四套内置主题
+
+| id | 名称 | scheme | 主色 | 场景基调（top → bottom） |
+| --- | --- | --- | --- | --- |
+| `purple` | 紫气东来（默认） | dark | `rgb(124, 92, 226)` | `#5d42a8` → `#1a1240` |
+| `black` | 暗夜流光 | dark | `rgb(109, 140, 255)` | `#232a40` → `#0a0c15` |
+| `green` | 绿意盎然 | light | `rgb(14, 159, 120)` | `#eef8f3` → `#b2dacd` |
+| `orange` | 橙黄橘绿 | light | `rgb(224, 90, 43)` | `#fdf4ec` → `#f5c9b4` |
+
+默认 `theme.id = 'purple'`；「跟随系统」时亮色用 `green`、暗色用 `purple`。已移除的旧主题 id 由 `resolveTheme`（`src/renderer/store/utils.ts`）兜底到 `black` / `green`，用户无需迁移。
+
+### 3.2 场景定义
+
+主题只提供两样东西：`--color-primary` 色阶、`--color-1000`（墨色）色阶，以及一个 `FMD.ThemeScene`（`src/common/types/theme.d.ts`）：
+
+| 字段 | 含义 |
+| --- | --- |
+| `scheme` | `'dark'` / `'light'`，决定材质令牌的推导方式 |
+| `top` / `mid` / `bottom` | 画布自上而下的基色，上亮下暗给出纵深 |
+| `blobs` | 手工摆放的大光斑 `[cx, cy, rx, ry, 颜色, 强度]`，坐标为窗口宽高比例 |
+| `glow` / `warm` / `warmShare` | 散景光点的冷色、暖色与暖色占比 |
+| `bokeh` / `seed` | 散景数量与随机种子（同主题每次渲染一致） |
+
+### 3.3 渲染（`src/renderer/core/ui/scene.ts`）
+
+- `renderScene` 用 Canvas 2D 画成一张 **静态 JPEG**（宽 ≤ 1500px）：基色渐变 → 大光斑 → 散景 → 暗角 → 极轻抖动（压暗部色带，不叠雾）。背景保持静态：它一旦持续运动，所有磨砂面板都要逐帧重算模糊。
+- 散景偏向窗口 **左缘 10%** 与 **下缘 20%**：中间总被内容面板盖住，只有浮在场景上的玻璃（导航片、播放坞）折射得到它们。导航列的光斑再压暗到 55%，太亮会让未选中的导航片看着像被悬停。
+- `#fmd-scene` 下两块画面交替：新场景画在隐藏的一块上再淡入（420ms）；窗口 resize 后 240ms 防抖重画。
+- `applyScene` 把 `--fmd-scene-top/mid/bottom` 写到根上供材质取色，并把场景图挂到 `--fmd-scene-image`——播放详情页这类不透出底层的整页视图复用同一张场景。
+- 自定义主题带背景图时 `scene = null`（隐藏场景层、用背景图）；否则 `deriveScene`（`src/common/theme/scene.js`）按主色与明暗派生一套。
+
+### 3.4 改主题的步骤
+
+1. 改 `src/common/theme/createThemes.js`（主色、墨色、场景）。
+2. 新增主题时在四个语言文件补 `theme_<id>`。
+3. `pnpm build:theme` 重建 `src/common/theme/index.json`（主进程启动时读取，需重启）。
+4. 禁止只换 `--color-primary`；改完四套主题各看一遍排行榜、设置页和播放详情页。
+
+## 4. 材质模型
+
+### 4.1 两种 scheme
+
+| scheme | 原则 | 玻璃 | 选中项 | 阴影 |
+| --- | --- | --- | --- | --- |
+| dark | 白即「光」 | 白色叠层 | 纯白（`--fmd-hi`） | 场景底色 |
+| light | 墨即「重音」 | 白色磨砂 | 墨色 | 墨色着色 |
+
+主题不直接提供材质令牌；`glass.css` 按 scheme 从 `--fmd-accent`、`--fmd-ink`、`--fmd-scene-bottom` 推导。
+
+### 4.2 清玻璃 `.fmd-glass`
 
 ```text
-1. Backdrop   封面色、极光渐变与细腻纹理
-2. Tint       半透明底色（--fmd-glass-fill）
-3. Frost      backdrop-filter: blur + brightness + saturate
-4. Rim        内描边 + 顶部镜面高光 + 底部阴影
-5. Refraction 随指针移动的高光、分段控件的移动透镜
-6. Content    文本/图标，使用 foreground/muted 保证对比度
+1. Backdrop    场景图
+2. 折射 + 磨砂 backdrop-filter: var(--fmd-lens, blur(var(--fmd-blur))) saturate(…) brightness(…)
+               有 v-lens 时边缘是一圈清晰倒角、中心磨砂；没有透镜则回退为纯模糊
+3. Tint        --fmd-glass-skin（上亮下暗的渐变）
+4. Light       --fmd-glass-light：顶缘回光、内描边、内侧下沿阴影、外描边、近距与远距投影
+5. Rim         ::before 用 mask 挖出 1px 镜圈：定向光 conic 渐变 + 追随指针的高光弧
+6. Glow        ::after 指针处的一小片柔光
+7. Content     前景色文字
 ```
 
-关键规则：
+**折射链必须在元素上求值。** 不能把 `var(--fmd-lens, blur(var(--fmd-blur)))` 放进 `:root` 的令牌再引用：custom property 里的 `var()` 在声明处就已求值，元素级的 `--fmd-lens` / `--fmd-blur` 进不来，透镜会静默失效。
 
-- **玻璃必须有背景**。应用外壳使用低饱和极光；内容面板保持轻盈，不叠加整屏模糊。
-- **不要嵌套玻璃**。一个区域只允许一层玻璃；透镜是装饰层而不是新的玻璃面板。
-- **页面工具条不套外层玻璃**。搜索、下载和歌单筛选直接排列分段控件，用间距与对齐建立秩序，不能再给整行添加描边、模糊或投影。
-- **侧栏属于内容面板**。使用 `--fmd-panel` 和留白分层，不使用玻璃材质；内容分组优先靠背景明暗区分，不重复描边。
-- **每个区域只保留一个主行动**。面板内优先使用 regular/ghost 按钮，避免多个 primary 按钮争抢视觉焦点。
-- **形状来自 `border-radius` tokens**，不要用 `clip-path` 伪造，也不新增一次性圆角值。
-- **不要手动改控件高度**。尺寸只有 `sm=28`、`md=32`、`lg=40`； Dock、封面和导航等结构尺寸不属于控件 token。
-- **不要自己写 blur**。统一使用 `.fmd-glass` / `GlassSurface`；弹层仅可覆盖 `--fmd-blur`。
-- **降级不能破坏语义色**。降低透明效果只移除模糊和高光，primary/destructive/ghost 按钮必须保留各自背景与文字对比度。
+### 4.3 磨砂面板 `.fmd-sheet`
 
-## 3. Design Tokens
+`--fmd-sheet-skin`（顶部一段光泽 + 场景底色半透明）+ `--fmd-sheet-frost`（`blur(40px) saturate()`）+ `--fmd-sheet-light`。面板不挂透镜；`.fmd-content-panel` / `.fmd-subsidebar` 入场时用 `fmd-panel-arrive` 轻微上浮。
 
-命名前缀 `--fmd-`，挂在 `:root` 与 `[data-theme="dark"]`。
+### 4.4 变体
 
-### 3.1 颜色
-
-| Token | Light | Dark | 用途 |
-| --- | --- | --- | --- |
-| `--fmd-glass-fill` | `rgb(255 255 255 / .58)` | `rgb(27 29 44 / .64)` | 常规玻璃 |
-| `--fmd-glass-clear` | `rgb(255 255 255 / .16)` | `rgb(255 255 255 / .09)` | 图片/视频上的 clear 玻璃 |
-| `--fmd-glass-active` | `rgb(255 255 255 / .78)` | `rgb(54 56 76 / .76)` | 聚焦/选中 |
-| `--fmd-surface-solid` | `#f5f5f7` | `#1c1c1e` | 降低透明效果后的不透明底色 |
-| `--fmd-edge` | `rgb(255 255 255 / .72)` | `rgb(255 255 255 / .2)` | 镜面内描边 |
-| `--fmd-edge-dark` | `rgb(30 41 59 / .09)` | `rgb(0 0 0 / .28)` | 次级边缘与分隔线 |
-| `--fmd-shadow` | `rgb(38 45 78 / .13)` | `rgb(0 0 0 / .42)` | 投影 |
-| `--fmd-foreground` | `rgb(24 27 42 / .94)` | `rgb(248 249 255 / .96)` | 主文本 |
-| `--fmd-muted` | `rgb(53 58 78 / .76)` | `rgb(220 223 241 / .68)` | 次文本 |
-| `--fmd-accent` | `var(--color-primary, #7367f0)` | 同左 | 跟随应用主题的主行动色 |
-| `--fmd-on` | `#34c759` | `#30d158` | 开关开启 |
-| `--fmd-destructive` | `#ff383c` | `#ff4245` | 危险操作 |
-| `--fmd-selection` | `rgb(24 27 42 / .08)` | `rgb(255 255 255 / .09)` | 列表悬停、分段选中 |
-| `--fmd-panel` | `rgb(255 255 255 / .34)` | `rgb(19 21 34 / .46)` | 轻盈内容面板 |
-| `--fmd-panel-hover` | `rgb(255 255 255 / .52)` | `rgb(38 40 58 / .6)` | 卡片与设置分组悬浮 |
-| `--fmd-app-bg` | `#edf0f7` | `#0d0f19` | 应用背景 |
-| `--fmd-aurora-a/b/c` | 主题紫、青、粉 | `#6557c8`、`#246b84`、`#693c64` | 低饱和环境极光 |
-
-### 3.2 材质参数
-
-| Token | 默认 | 说明 |
-| --- | --- | --- |
-| `--fmd-blur` | `22px` | 背景模糊半径；弹层为 28px |
-| `--fmd-saturate` | `1.65` | 饱和度增强 |
-| `--fmd-brightness` | `1.04` | 亮度增强 |
-| `--fmd-rim-shine` | `0.65` | 顶部镜面高光强度 |
-| `--fmd-radius-sm` | `10px` | 小控件、列表项 |
-| `--fmd-radius-md` | `16px` | 卡片、封面、按钮 |
-| `--fmd-radius-lg` | `24px` | 面板、Dock、弹层 |
-| `--fmd-radius-pill` | `999px` | 胶囊按钮与分段控件 |
-| `--fmd-ease` | `cubic-bezier(.22,.68,0,1.01)` | 标准缓动 |
-| `--fmd-spring` | `cubic-bezier(.2,.9,.25,1.18)` | 按压缩放与移动透镜 |
-
-### 3.3 尺寸
-
-| 尺寸 | 高度 | 使用 |
-| --- | --- | --- |
-| `sm` | 28px | 紧凑工具栏 |
-| `md` | 32px | 默认 |
-| `lg` | 40px | 主操作 |
-
-## 4. 基础 CSS
-
-```css
-.fmd-glass {
-  position: relative;
-  border-radius: var(--fmd-radius-md);
-  background-color: var(--fmd-glass-fill);
-  -webkit-backdrop-filter: blur(var(--fmd-blur)) brightness(var(--fmd-brightness)) saturate(var(--fmd-saturate));
-  backdrop-filter: blur(var(--fmd-blur)) brightness(var(--fmd-brightness)) saturate(var(--fmd-saturate));
-  box-shadow:
-    inset 0 0 0 1px var(--fmd-edge),
-    inset 0 1px 0 rgb(255 255 255 / var(--fmd-rim-shine)),
-    0 10px 30px var(--fmd-shadow);
-}
-```
-
-`@supports (corner-shape: squircle)` 时启用 squircle：
-
-```css
-@supports (corner-shape: squircle) {
-  .fmd-glass { corner-shape: squircle; }
-}
-```
-
-## 5. Vue 组件
-
-目录：`src/renderer/components/glass/`
-
-| 组件 | 说明 |
+| 类 | 用途 |
 | --- | --- |
-| `GlassSurface.vue` | 基础玻璃容器；props: `variant`, `radius`, `interactive`, `tint` |
-| `GlassButton.vue` | `variant=regular/primary/destructive/ghost`，`size`，`loading`，`iconOnly` |
-| `GlassIconButton.vue` | 必须传 `aria-label` |
-| `GlassToolbar.vue` | 一组按钮共享一层玻璃 |
-| `GlassSwitch.vue` | `checked` + `update:checked` |
-| `GlassSlider.vue` | `value` + `update:value` |
-| `GlassSegmented.vue` | `items` + `value` |
-| `GlassInput.vue` | `value` + `update:value`，支持 prefix/suffix/clear |
-| `GlassMenu.vue` | 右键/“…”菜单 |
-| `GlassDialog.vue` | 确认/警告，必须 `title` |
-| `GlassSheet.vue` | 底部/侧边面板，必须 `title` 或 `aria-label` |
-| `GlassProgress.vue` | 进度条 |
+| `.fmd-glass--interactive` | 可点击的玻璃：悬停提亮并以横纵异相弹簧轻微放大，按下缩到 0.955 |
+| `.fmd-glass--hero` | 播放坞、播放详情页底栏：更深一档的磨砂与投影 |
+| `.fmd-glass--recessed` | 搜索框、输入框：比周围更暗、带内阴影 |
+| `.fmd-glass--active` / `.fmd-glass--clear` | 按下态填充 / 图片上的轻玻璃 |
+| `.fmd-hi` | 「光」与「重音」：选中项、主播放按钮（暗色纯白、亮色墨色） |
 
-API 约定：
+### 4.5 弹层与既有控件
 
-- 受控组件使用 `value` + `update:value`，不要 `change` 事件。
-- 尺寸只允许 `sm|md|lg`。
-- 图标用 `currentColor`，组件负责尺寸与颜色。
-- 所有无可见文本的控件必须有 `aria-label`。
+`Modal.vue`、`Menu.vue` 直接引用面板令牌（`--fmd-sheet-skin` / `--fmd-sheet-frost` / `--fmd-sheet-light`）；`Btn.vue` 用 `--fmd-recessed-skin` / `--fmd-recessed-light`。它们不写裸的 `blur(Npx)`，也不另造阴影栈。菜单悬停与选中态用 `--fmd-hi-skin` + `--fmd-hi-ink`；选中描边用 `--fmd-hi`——主题色描在同类底色上会糊掉。
 
-## 6. 使用规则
+## 5. 透镜折射（`v-lens`）
 
-1. 玻璃必须放在封面、视频、渐变或滚动内容之上。
-2. 一个区域只放一层玻璃；不要把 Button 包进 GlassSurface。
-3. 正文使用 regular 玻璃；clear 玻璃只用于图片/视频上的短粗文本。
-4. 弹层不要手动设置 `z-index`，由组件统一管理。
-5. 列表滚动到工具栏下方时，用 `GlassToolbar` + 渐隐遮罩，不手写 blur。
-6. 主题切换只改 `data-theme`，不要在组件内写 `dark:` 分支；启动时也要根据所选主题的 `isDark` 初始化，而不是只看系统深浅色。
-7. 应用外壳固定为 102px 图标加文字导航、78px 顶部栏和 84px 悬浮播放 Dock；窄窗口降级为 82px 导航。
-8. `liquid.css` 统一管理背景、内容面板、列表、设置与弹层；页面只处理自己的布局，不重复定义应用级材质。
-9. 搜索、下载和歌单工具栏使用 `GlassSegmented` 的真实移动透镜，工具条本身透明且无外层玻璃；播放 Dock 复用 `PlayerDock`，三种进度设置只改变 `variant`。
-10. 基础玻璃只保留一条材质分界线、顶部高光和单层投影，禁止再叠加第二圈内描边；Dock 同样使用单层边缘。
-11. 玻璃高光通过 `--fmd-pointer-x/y` 跟随指针，只改变装饰层，不改变命中区域；所有弹簧动画都必须有 reduced-motion 降级。
+实现见 `src/renderer/core/ui/lens.ts`，在 `main.ts` 注册为全局指令。
 
-## 7. 折射与性能
-
-分三阶段：
-
-| 阶段 | 实现 | 适用范围 |
-| --- | --- | --- |
-| G1 | CSS 玻璃（blur + tint + rim） | 全部页面，P6 必做 |
-| G2 | 交互态：按压缩放、光泽、弹簧 | 按钮/滑块/开关 |
-| G3 | CSS 镜面折射、移动透镜、极光背景 | 导航、搜索、播放 Dock、播放详情；不引入 WebGL |
-
-性能预算：
-
-- 同屏大面积 blur 层 ≤ 3。
-- 低于 30 fps 时自动关闭折射（G3），保留 frost。
-- 提供设置项“降低透明效果”，等价 `prefers-reduced-transparency`。
-- 测试机：macOS Apple Silicon、Windows 中端核显。
-
-## 8. 可访问性
-
-- `prefers-reduced-transparency: reduce` 或 `prefers-contrast: more` 时，玻璃变为不透明底色并去掉 blur。
-- `prefers-reduced-motion: reduce` 时取消弹簧与缩放，只保留颜色变化。
-- 文本对比度：正文 ≥ 4.5:1，大文本 ≥ 3:1；clear 玻璃上避免小字。
-- 键盘焦点必须可见：`outline: 2px solid var(--fmd-accent)`，不要 `outline: none`。
-- 图标按钮、Slider、Switch、Progress 必须有可读名称。
-
-降级 CSS：
-
-```css
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .fmd-glass:not(.glass-button--primary, .glass-button--destructive, .glass-button--ghost) {
-    background-color: var(--fmd-surface-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fmd-glass { transition: none; }
-}
+```vue
+<div v-lens="{ bevel: 22, blur: 20, dispersion: 0.16 }" class="fmd-glass fmd-glass--hero" />
 ```
 
-## 9. Electron 注意事项
+| 选项 | 含义 | 默认 |
+| --- | --- | --- |
+| `bevel` | 倒角宽度（px），决定折射带多宽 | 16 |
+| `blur` | 中心磨砂半径（px） | 16 |
+| `dispersion` | 边缘色散强度（0–0.3），红蓝通道沿法线错开采样 | 0 |
 
-- 主窗口为透明窗口时，`backdrop-filter` 成本更高；默认开启，低性能设备可关闭。
-- 桌面歌词窗口背景透明，玻璃层只用于单层歌词卡片，避免整窗 blur；歌词与控制组共享这一层，不再叠加黑色工具条。
-- 歌词透明度只作用于文字，不降低控制按钮可读性；锁定歌词时移除玻璃背景、模糊与阴影。
-- 桌面歌词控制按钮使用 28px ghost 图标按钮，并提供 `aria-label`、可见焦点和 reduced-motion / reduced-transparency 降级。
-- 窗口缩放时避免触发大面积重绘；玻璃容器使用 `contain: paint`。
-- 截图/录屏时提供“性能模式”开关，关闭折射与动画。
+- **每个元素一张位移贴图**：按元素尺寸与圆角（圆角矩形 SDF）生成，边缘处指向内侧，采样永远落在元素自己的范围内（`backdrop-filter` 拿不到元素以外的像素）。`ResizeObserver` 监听尺寸与圆角变化后重建。
+- **滤镜链**：`SourceGraphic` → 高斯模糊 → 位移（磨砂）；贴图 B 通道是倒角蒙版，把磨砂限制在中心；未模糊的 `SourceGraphic` 位移后作为「清晰倒角」垫在磨砂之下，可选色散。
+- 传 `false` 表示该元素不挂透镜（实色与 ghost 按钮变体）。
 
-## 10. 验收清单
+当前挂载点：
 
-- [ ] 所有玻璃都有可见背景
-- [ ] 没有嵌套玻璃
-- [ ] 尺寸只使用 sm/md/lg
-- [ ] 亮色/暗色对比度达标
-- [ ] reduced-transparency / reduced-motion 降级生效
+| 面 | 参数 |
+| --- | --- |
+| 播放坞 `PlayerDock`、播放详情页底栏 `PlayBar` | `{ bevel: 22, blur: 20, dispersion: 0.16 }` |
+| 导航片 `NavBar`、`GlassSurface` | `{ bevel: 12, blur: 14 }` |
+| 搜索框 `SearchInput` | `{ bevel: 10, blur: 12 }` |
+| regular `GlassButton` | `{ bevel: 8, blur: 12 }` |
+
+**折射只给单体的、常驻的玻璃**。列表行、卡片、面板不挂透镜：每个透镜都是一次独立的 backdrop 滤镜 pass。
+
+## 6. 动效
+
+弹簧按 ω/ζ 预采样为 `linear()`，输出是 0–1 的进度（`1` 即 100%）：
+
+| 令牌 | 参数 | 用途 |
+| --- | --- | --- |
+| `--fmd-spring-press` | ω16 ζ0.60，过冲 9.5% | 按钮与图标的按压缩放 |
+| `--fmd-spring-x` | ω17 ζ0.42 | 交互玻璃横向形变 |
+| `--fmd-spring-y` | ω12 ζ0.34，与横向反相 | 交互玻璃纵向形变 |
+| `--fmd-spring-arrive` | ω9 ζ0.62 | 面板入场 |
+| `--fmd-ease` / `--fmd-ease-out` | `cubic-bezier` 标准缓动 | 颜色、阴影、镜圈滑动 |
+| `--fmd-spring` | `cubic-bezier(0.2, 0.9, 0.25, 1.18)` | 开关、滑块、分段控件的轻弹簧 |
+
+- **指针追随高光**：`initGlassPointer` 用一个全局 `pointermove` 监听把指针在玻璃内的位置写成 `--fmd-pointer-x/y`；两者与强度 `--fmd-glint` 注册为可过渡属性，镜圈高光因此是「滑」向指针（280ms）而不是跳过去。这三个属性必须 `inherits: true`——它们在 `::before/::after` 里使用，不继承的话伪元素只能拿到初始值。
+- **液滴形变**：`--fmd-sx/sy` 在 `transform: scale()` 里使用，横纵用不同相位的弹簧，回弹像水滴。
+- 所有动效都要有 `prefers-reduced-motion` 降级。
+
+## 7. Design Tokens
+
+命名前缀 `--fmd-`，定义在 `src/renderer/styles/glass.css`。
+
+### 7.1 颜色
+
+入口：`--fmd-accent = var(--color-primary)`，`--fmd-ink = var(--color-1000)`（主题墨色）。
+
+| 令牌 | dark | light | 用途 |
+| --- | --- | --- | --- |
+| `--fmd-foreground` | 墨色 94% | 墨色 | 主文本 |
+| `--fmd-muted` | 墨色 62% | 墨色 66% | 次文本、导航标签 |
+| `--fmd-faint` | 墨色 40% | 墨色 46% | 表头、弱化标签 |
+| `--fmd-lrc-idle` / `--fmd-lrc-on` | 墨色 50% / 墨色 | 墨色 52% / 墨色 | 歌词未唱 / 已唱 |
+| `--fmd-hi` / `--fmd-hi-2` | `#fff` / `#ece7fb` | 墨色 88% / 74% 混黑 | 「光」的渐变 |
+| `--fmd-hi-ink` | `#1a1330` | `#fff` | 光面上的文字 |
+| `--fmd-accent-ink` | 主色 52% 混白 | 主色 | 作文字用的主题色（设置页当前项） |
+| `--fmd-glass-top` / `--fmd-glass-bottom` | 白 11% / 3% | 白 66% / 36% | 清玻璃渐变 |
+| `--fmd-glass-hover-top` / `bottom` | 白 19% / 6% | 白 84% / 56% | 悬停 |
+| `--fmd-glass-active` / `--fmd-glass-clear` | 白 17% / 3% | 白 86% / 30% | 按下 / 轻玻璃 |
+| `--fmd-rim` / `--fmd-rim-top` / `--fmd-rim-outer` | 白 13% / 40% / 透明 | 白 95% / `#fff` / 墨色 11% | 内描边 / 顶缘回光 / 外描边 |
+| `--fmd-ring` | conic 定向光 | 同左，更亮 | 镜圈 |
+| `--fmd-sheet` / `--fmd-sheet-sheen` | 场景底色 58% / 白 7.5% | 白 60% / 白 55% | 磨砂面板 |
+| `--fmd-panel` / `--fmd-panel-hover` | `--fmd-sheet` / 白 8% | `--fmd-sheet` / 白 74% | 轻盈内容面板 |
+| `--fmd-surface-solid` | 场景底色 | 墨色 5% 混白 | 降低透明度后的实底 |
+| `--fmd-shadow` / `--fmd-shadow-near` | 场景底色 66% / 55% | 墨色 24% / 55% | 远距 / 近距投影 |
+| `--fmd-line` / `--fmd-selection` / `--fmd-well` / `--fmd-track` / `--fmd-pill` | 白 8% / 5.5% / 3.5% / 14% / 10% | 墨色 8% / 5% / 4% / 12% / 7% | 分隔线、悬停底、凹槽、轨道、胶囊 |
+| `--fmd-on` / `--fmd-destructive` / `--fmd-warm` | `#34c759` / `#ff453a` / `#f0a850` | 同左 | 语义色 |
+
+**墨色必须取 `--color-1000`，不能取 `--color-font`。** `liquid.css` 把 `--color-font` 桥接到 `--fmd-foreground`；若 `--fmd-ink` 再读 `--color-font`，三者成环，整组文字色失效（文字回落为纯白/纯黑，层级全丢）。
+
+### 7.2 材质参数与形状
+
+| 令牌 | 值 | 说明 |
+| --- | --- | --- |
+| `--fmd-blur` | `18px` | 无透镜时的背景模糊；hero 覆盖为 `26px`，弹层为 `28px` |
+| `--fmd-saturate` / `--fmd-brightness` | dark `1.65` / `1.03`，light `1.5` / `1.05` | 背景增强 |
+| `--fmd-cover-blur` | `26px` | 播放坞封面色晕的雾化半径（图片滤镜，不是玻璃材质） |
+| `--fmd-radius-sm` / `md` / `lg` / `pill` | `10px` / `16px` / `24px` / `999px` | 形状；支持时启用 `corner-shape: squircle` |
+| `--fmd-control-sm` / `md` / `lg` | `28px` / `32px` / `40px` | 控件高度，只有这三档 |
+
+组合令牌：`--fmd-glass-skin`、`--fmd-glass-hover-skin`、`--fmd-glass-light`、`--fmd-sheet-skin`、`--fmd-sheet-frost`、`--fmd-sheet-light`、`--fmd-recessed-skin`、`--fmd-recessed-light`、`--fmd-hi-skin`、`--fmd-hi-light`、`--fmd-accent-grad`、`--fmd-glow`。
+
+### 7.3 由运行时写入的属性
+
+`--fmd-scene-top/mid/bottom`、`--fmd-scene-image`（场景）、`--fmd-lens`（透镜指令）、`--fmd-pointer-x/y`、`--fmd-glint`、`--fmd-sx/sy`。组件不要直接给它们赋值。
+
+## 8. 组件
+
+目录 `src/renderer/components/glass/`，由 `index.ts` 统一导出。
+
+| 组件 | Props / 事件 |
+| --- | --- |
+| `GlassSurface` | `as`、`variant=regular/clear/active`、`radius=sm/md/lg/pill/none`、`padding`、`interactive` |
+| `GlassButton` | `variant=regular/primary/destructive/ghost`、`size=sm/md/lg`、`iconOnly`、`loading`、`disabled`、`block` |
+| `GlassSwitch` | `checked` + `update:checked` |
+| `GlassSlider` | `value` + `update:value`，`min/max/step` |
+| `GlassInput` | `value` + `update:value`，`clearable`、`invalid`、`error` |
+| `GlassSegmented` | `items` + `value` + `update:value` |
+| `GlassDialog` / `GlassSheet` | `open` + `update:open`，必须 `title` 或 `aria-label` |
+| `GlassMenu` | `open`、`x`、`y`、`items` |
+| `ThemePreview` | 设置页的主题缩略图（按场景定义渲染） |
+
+约定：受控组件用 `value` + `update:value`；图标用 `currentColor`；无可见文本的控件必须有 `aria-label`；组件演示页在 `#/glass-demo`。
+
+## 9. 使用规则
+
+1. **玻璃必须有背景**：放在场景、封面或渐变之上。一个区域只放一层玻璃，不要嵌套。
+2. **不要自己写 blur**：统一用 `.fmd-glass` / `.fmd-sheet` / 面板类，或引用 `--fmd-*-frost` 令牌；不写裸的 `blur(Npx)`，不复制阴影栈。
+3. **形状来自 `--fmd-radius-*`，高度只有 `sm/md/lg`**；不用 `clip-path` 伪造圆角，不新增一次性尺寸。
+4. **选中项用「光」**（`--fmd-hi-skin` + `--fmd-hi-ink`），文字保持前景色；不要用主题色文字压在同类底色上。作文字用的主题色取 `--fmd-accent-ink`。
+5. **透镜只给单体常驻玻璃**，新增挂载点先量帧率。
+6. **组件里不写 `dark:` 分支**：按 scheme 推导的令牌已经处理明暗，只消费 `--fmd-*`。
+7. **弹层不要手动设 `z-index`**，由组件统一管理；面板内的 fixed 弹层不能被残留的 `transform` 困住（入场动画用 `backwards` 填充并收在 `transform: none`）。
+8. **全局 `a:hover` 会把链接染成主题色**：玻璃上的链接（如导航片）要显式保持 `--fmd-foreground`。
+9. 主题切换只改 `data-theme` 与场景，改主题必须改场景（见 §3.4）。
+
+## 10. 可访问性与降级
+
+- `prefers-reduced-transparency: reduce` 或 `prefers-contrast: more`：`.fmd-glass` / `.fmd-sheet` / 面板回到 `--fmd-surface-solid` 实底，移除 `backdrop-filter` 与镜圈；`primary` / `destructive` / `ghost` 按钮保留各自背景与文字对比度。
+- `prefers-contrast: more` 另加一圈前景色描边。
+- `prefers-reduced-motion: reduce`：取消弹簧、缩放、面板入场与镜圈过渡，只保留颜色变化。
+- 键盘焦点：`outline: 2px solid var(--fmd-accent)`，不要 `outline: none`。
+- 文字对比度：正文 ≥ 4.5:1，大文本 ≥ 3:1。
+
+## 11. Electron 注意事项
+
+- 「主窗口使用软件内置的圆角及阴影」（`common.transparentWindow`）只决定窗口外框样式，**不再影响玻璃材质**：系统原生窗口模式下场景与玻璃照常渲染。
+- 场景是静态 JPEG，磨砂面板不会因背景运动而逐帧重算；玻璃容器使用 `contain: paint`。
+- 桌面歌词窗口保持独立配置，不用本设计系统的材质。
+- 截图验证时注意：完全透明或被遮挡的窗口会变成 `visibilityState: hidden`，`requestAnimationFrame` 停摆——透镜靠 rAF 挂载，过渡也会冻结。要抓真实画面，窗口需保持可见（留一条在屏幕上即可）。
+
+## 12. 验收清单
+
+外观：
+
+- [ ] 所有玻璃都有可见背景，没有嵌套玻璃
+- [ ] 尺寸只使用 sm/md/lg，形状只使用 `--fmd-radius-*`
+- [ ] 四套主题下亮色/暗色对比度达标
 - [ ] 键盘焦点可见
-- [ ] 同屏 blur 层 ≤ 3
-- [ ] 低性能模式可关闭折射
+
+**计算样式自检**（以下每一项都曾静默失效过，截图看不出原因，必须读计算值）：
+
+- [ ] 透镜：`getComputedStyle(el).backdropFilter` 含 `url("#fmd-lens-…")`
+- [ ] 弹簧：`transitionDuration` 非全 0，`animationName` 为 `fmd-panel-arrive`
+- [ ] 高光：悬停时 `::before` 的 `--fmd-glint` 为 `1`，渐变中心随指针变化
+- [ ] 文字色：根元素上 `--fmd-foreground` / `--fmd-muted` / `--fmd-faint` 非空
+- [ ] 面板入场结束后 `transform` 为 `none`
+
+降级与性能：
+
+- [ ] 降低透明度 / 增强对比 / 减弱动态三种系统设置下逐一确认
+- [ ] 滚动列表与掠过玻璃时帧率不掉（参考基线：Apple Silicon、120Hz 屏，9–10 个透镜满帧）

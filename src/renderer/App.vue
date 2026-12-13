@@ -21,11 +21,18 @@ import { onMounted } from '@common/utils/vueTools'
 // import BubbleCursor from '@common/utils/effects/cursor-effects/bubbleCursor'
 // import '@common/utils/effects/snow.min'
 import useApp from '@renderer/core/useApp'
+import { appSetting } from '@renderer/store/setting'
+import { applyTheme, getThemes } from '@renderer/store/utils'
 
 useApp()
 
 onMounted(() => {
   document.getElementById('root').style.display = 'block'
+
+  // 启动时按当前主题铺好场景图（bootstrap 已先写入主题色与明暗）
+  getThemes(info => {
+    applyTheme(appSetting['theme.id'], appSetting['theme.lightId'], appSetting['theme.darkId'], info.dataPath)
+  })
 
   // const styles = getComputedStyle(document.documentElement)
   // window.fmdData.bubbleCursor = new BubbleCursor({
@@ -89,6 +96,10 @@ body {
   }
   #root {
     box-shadow: 0 0 @shadow-app rgba(0, 0, 0, 0.5);
+    border-radius: @radius-border;
+  }
+  #fmd-scene {
+    inset: @shadow-app;
     border-radius: @radius-border;
   }
   // #container {

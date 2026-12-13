@@ -84,47 +84,68 @@ export default {
 @import '@renderer/assets/styles/layout.less';
 
 .list {
-  font-size: 12px;
+  font-size: 12.5px;
   position: absolute;
   opacity: 0;
   transform: scale(0);
   transform-origin: 0 0 0;
   transition: .14s ease;
   transition-property: transform, opacity;
-  border-radius: @radius-border;
-  background-color: var(--color-content-background);
-  box-shadow: 0 1px 8px 0 rgba(0,0,0,.2);
+  padding: 5px;
+  border-radius: var(--fmd-radius-md);
+  background: var(--fmd-sheet-skin);
+  -webkit-backdrop-filter: var(--fmd-sheet-frost);
+  backdrop-filter: var(--fmd-sheet-frost);
+  box-shadow:
+    var(--fmd-sheet-light),
+    0 18px 44px -14px var(--fmd-shadow),
+    0 2px 6px var(--fmd-shadow-near);
   z-index: 10;
   overflow: hidden;
   // will-change: transform;
 }
 .listItem {
   cursor: pointer;
-  min-width: 96px;
-  line-height: 34px;
-  // color: var(--color-button-font);
-  padding: 0 10px;
-  text-align: center;
+  min-width: 132px;
+  line-height: 30px;
+  color: var(--fmd-foreground);
+  padding: 0 14px;
+  border-radius: calc(var(--fmd-radius-sm) * 0.6);
+  text-align: left;
   outline: none;
-  transition: @transition-normal;
-  transition-property: background-color, opacity;
+  transition: background-color .12s ease, color .12s ease;
   box-sizing: border-box;
   .mixin-ellipsis-1();
-  // background-color: var(--color-primary-light-600-alpha-800);
 
+  + .listItem {
+    margin-top: 1px;
+  }
+
+  // 悬停即"光"：暗色下亮白、亮色下着墨，与导航选中项同一种语言
   &:hover {
-    background-color: var(--color-primary-background-hover);
+    background: var(--fmd-hi-skin);
+    color: var(--fmd-hi-ink);
   }
   &:active {
-    background-color: var(--color-primary-background-active);
+    background: var(--fmd-hi-2);
+    color: var(--fmd-hi-ink);
   }
 
   &[disabled] {
     cursor: default;
     opacity: .4;
     &:hover {
-      background: none !important;
+      background: none;
+      color: var(--fmd-foreground);
     }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .list {
+    background: var(--fmd-surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 

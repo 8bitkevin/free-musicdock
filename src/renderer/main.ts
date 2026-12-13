@@ -17,6 +17,8 @@ import { i18nPlugin } from './plugins/i18n'
 import App from './App.vue'
 import '@renderer/styles/liquid.css'
 import router from './router'
+import { initGlassPointer, lensDirective } from './core/ui/lens'
+import { initSceneResize } from './core/ui/scene'
 // import store from './store'
 
 
@@ -77,6 +79,10 @@ void getSetting().then(setting => {
     .use(router)
     // .use(store)
     .use(i18nPlugin)
+  // 玻璃透镜：v-lens 给元素挂上按尺寸生成的折射滤镜；指针追随光由一个全局监听驱动
+  app.directive('lens', lensDirective)
+  initGlassPointer()
+  initSceneResize()
   initPlugins(app)
   mountComponents(app)
   app.mount('#root')

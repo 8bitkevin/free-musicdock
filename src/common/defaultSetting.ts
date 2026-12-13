@@ -161,20 +161,14 @@ export const createDefaultSetting = ({ isMac, isWin, savePath }: DefaultSettingO
 
   'diagnostics.crashReport': false,
 
-  // 'theme.id': 'blue_plus',
-  'theme.id': 'green',
+  // 默认使用紫气东来；跟随系统时浅色用绿意盎然、深色用紫气东来
+  'theme.id': 'purple',
   'theme.lightId': 'green',
-  'theme.darkId': 'black',
+  'theme.darkId': 'purple',
 
   'odc.isAutoClearSearchInput': false,
   'odc.isAutoClearSearchList': false,
 
-  }
-
-  // 使用新年皮肤
-  if (new Date().getMonth() < 2) {
-    setting['theme.id'] = 'happy_new_year'
-    setting['desktopLyric.style.lyricPlayedColor'] = 'rgba(255, 57, 71, 1)'
   }
 
   return setting

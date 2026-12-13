@@ -1,6 +1,6 @@
 <template>
   <div :class="$style.container">
-    <div :class="[$style.search, 'fmd-glass', {[$style.active]: focus}, {[$style.big]: big}, {[$style.small]: small}]">
+    <div v-lens="{ bevel: 10, blur: 12 }" :class="[$style.search, 'fmd-glass', 'fmd-glass--recessed', {[$style.active]: focus}, {[$style.big]: big}, {[$style.small]: small}]">
       <div :class="$style.form">
         <input
           ref="dom_input"
@@ -211,17 +211,14 @@ export default {
   position: absolute;
   width: 100%;
   border-radius: var(--fmd-radius-pill);
-  transition: box-shadow .3s var(--fmd-ease), background-color @transition-normal, transform .3s var(--fmd-spring);
+  transition: box-shadow .3s var(--fmd-ease), border-radius .3s var(--fmd-ease), transform .3s var(--fmd-spring);
   display: flex;
   flex-flow: column nowrap;
-  background-color: var(--fmd-glass-fill);
 
   &.active {
     border-radius: var(--fmd-radius-lg);
-    background-color: var(--fmd-glass-active);
-    box-shadow:
-      inset 0 0 0 1px var(--fmd-edge),
-      0 12px 32px var(--fmd-shadow);
+    background: var(--fmd-glass-skin);
+    box-shadow: var(--fmd-glass-light), 0 20px 48px -12px var(--fmd-shadow);
     transform: translateY(-1px);
     .form {
       input {
@@ -250,13 +247,13 @@ export default {
 
       outline: none;
       // height: @height-toolbar * .7;
-      padding: 0 10px 0 16px;
+      padding: 0 10px 0 14px;
       overflow: hidden;
       color: var(--fmd-foreground);
       font-size: 13px;
       line-height: var(--fmd-control-lg);
       &::placeholder {
-        color: var(--fmd-muted);
+        color: var(--fmd-faint);
         font-size: .98em;
       }
     }
@@ -271,8 +268,8 @@ export default {
       margin: 5px 5px 5px 0;
       padding: 8px 10px;
       border-radius: var(--fmd-radius-pill);
-      color: var(--fmd-foreground);
-      transition: background-color .2s ease;
+      color: var(--fmd-muted);
+      transition: background-color .2s ease, color .2s ease;
 
       &:last-child {
         border-top-right-radius: var(--fmd-radius-pill);

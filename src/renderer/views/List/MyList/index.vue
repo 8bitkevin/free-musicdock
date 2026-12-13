@@ -1,15 +1,15 @@
 <template>
-  <div ref="dom_lists" :class="[$style.lists, 'fmd-glass', 'fmd-subsidebar']">
+  <div ref="dom_lists" :class="[$style.lists, 'fmd-subsidebar']">
     <div :class="$style.listHeader">
       <h2 :class="$style.listsTitle">{{ $t('my_list') }}</h2>
       <div :class="$style.headerBtns">
         <GlassButton variant="ghost" icon-only size="sm" :aria-label="$t('lists__new_list_btn')" @click="isShowNewList = true">
-          <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="70%" viewBox="0 0 24 24" space="preserve">
+          <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" width="14" height="14" viewBox="0 0 24 24" space="preserve">
             <use xlink:href="#icon-list-add" />
           </svg>
         </GlassButton>
         <GlassButton variant="ghost" icon-only size="sm" :aria-label="$t('list_update_modal__title')" @click="isShowListUpdateModal = true">
-          <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" style="transform: rotate(45deg);" height="70%" viewBox="0 0 24 24" space="preserve">
+          <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" style="transform: rotate(45deg);" width="14" height="14" viewBox="0 0 24 24" space="preserve">
             <use xlink:href="#icon-refresh" />
           </svg>
         </GlassButton>
@@ -351,11 +351,15 @@ export default {
       cursor: pointer;
     }
   }
+  // 选中：一块更亮的玻璃 + 前景色文字（主题色文字压在主题色底上会糊）
   &.active {
     border-color: transparent;
-    background: color-mix(in srgb, var(--fmd-accent) 13%, transparent);
-    color: var(--fmd-accent);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
+    background: var(--fmd-glass-hover-skin);
+    color: var(--fmd-foreground);
+    font-weight: 600;
+    box-shadow:
+      inset 0 1px 0 var(--fmd-rim-top),
+      inset 0 0 0 1px var(--fmd-rim);
   }
   &.selected {
     background-color: var(--color-primary-font-active);

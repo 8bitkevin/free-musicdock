@@ -1,5 +1,5 @@
 <template>
-  <material-modal :show="modelValue" bg-close="bg-close" teleport="#view" @close="$emit('update:modelValue', false)">
+  <material-modal :show="modelValue" bg-close="bg-close" teleport="#view" max-width="min(600px, 88%)" @close="$emit('update:modelValue', false)">
     <main :class="$style.main">
       <h2>{{ $t('theme_selector_modal__title') }}</h2>
       <div class="scroll" :class="$style.content">
@@ -8,10 +8,10 @@
           <ul :class="$style.theme">
             <li
               v-for="theme in themeInfo.themeLights" :key="theme.id"
-              :style="theme.styles" :aria-label="theme.name"
-              :class="[{[$style.active]: appSetting['theme.lightId'] == theme.id}]" @click="setLightId(theme.id)"
+              :aria-label="theme.name"
+              :class="[$style.item, {[$style.active]: appSetting['theme.lightId'] == theme.id}]" @click="setLightId(theme.id)"
             >
-              <span :class="$style.bg" />
+              <ThemePreview :scene="theme.scene" :image="theme.image" />
               <label>{{ theme.name }}</label>
             </li>
           </ul>
@@ -21,10 +21,10 @@
           <ul :class="$style.theme">
             <li
               v-for="theme in themeInfo.themeDarks" :key="theme.id"
-              :style="theme.styles" :aria-label="theme.name"
-              :class="[{[$style.active]: appSetting['theme.darkId'] == theme.id}]" @click="setDarkId(theme.id)"
+              :aria-label="theme.name"
+              :class="[$style.item, {[$style.active]: appSetting['theme.darkId'] == theme.id}]" @click="setDarkId(theme.id)"
             >
-              <span :class="$style.bg" />
+              <ThemePreview :scene="theme.scene" :image="theme.image" />
               <label>{{ theme.name }}</label>
             </li>
           </ul>
@@ -41,9 +41,14 @@
 import { markRaw, reactive, watch } from '@common/utils/vueTools'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 import { applyTheme, getThemes, buildBgUrl } from '@renderer/store/utils'
+import { resolveScene } from '@renderer/core/ui/scene'
+import ThemePreview from '@renderer/components/glass/ThemePreview.vue'
 
 export default {
   name: 'ThemeSelectorModal',
+  components: {
+    ThemePreview,
+  },
   props: {
     modelValue: {
       type: Boolean,
@@ -61,7 +66,6 @@ export default {
     watch(() => props.modelValue, (val) => {
       if (!val) return
       getThemes((info) => {
-      // console.log(info)
         const themes = [...info.themes, ...info.userThemes]
         const lights = []
         const darks = themes.filter(t => {
@@ -70,36 +74,20 @@ export default {
           return false
         })
         dataPath = info.dataPath
-        themeInfo.themeLights = lights.map(t => {
+        // 每一项带自己的场景，缩略图即实际效果
+        const toItems = list => markRaw(list.map(t => {
           return {
             id: t.id,
-            // @ts-expect-error
+            // @ts-expect-error 自定义主题才有 name
             name: t.isCustom ? t.name : window.i18n.t('theme_' + t.id),
-            styles: {
-              '--color-primary-theme': t.config.themeColors['--color-theme'],
-              '--background-image-theme': t.isCustom
-                ? t.config.extInfo['--background-image'] == 'none'
-                  ? 'none'
-                  : buildBgUrl(t.config.extInfo['--background-image'], info.dataPath)
-                : t.config.extInfo['--background-image'],
-            },
-          }
-        })
-        themeInfo.themeDarks = markRaw(darks.map(t => {
-          return {
-            id: t.id,
-            // @ts-expect-error
-            name: t.isCustom ? t.name : window.i18n.t('theme_' + t.id),
-            styles: {
-              '--color-primary-theme': t.config.themeColors['--color-theme'],
-              '--background-image-theme': t.isCustom
-                ? t.config.extInfo['--background-image'] == 'none'
-                  ? 'none'
-                  : buildBgUrl(t.config.extInfo['--background-image'], info.dataPath)
-                : t.config.extInfo['--background-image'],
-            },
+            scene: resolveScene(t),
+            image: t.isCustom && t.config.extInfo['--background-image'] != 'none'
+              ? buildBgUrl(t.config.extInfo['--background-image'], info.dataPath)
+              : '',
           }
         }))
+        themeInfo.themeLights = toItems(lights)
+        themeInfo.themeDarks = toItems(darks)
       })
     })
 
@@ -126,12 +114,8 @@ export default {
 <style lang="less" module>
 @import '@renderer/assets/styles/layout.less';
 .main {
-  // padding: 15px;
-  // max-width: 400px;
-  min-width: 300px;
+  min-width: 340px;
   min-height: 0;
-  // max-height: 100%;
-  // overflow: hidden;
   display: flex;
   flex-flow: column nowrap;
   justify-content: center;
@@ -139,95 +123,73 @@ export default {
   h2 {
     flex: none;
     font-size: 16px;
-    color: var(--color-font);
+    color: var(--fmd-foreground);
     line-height: 1.3;
     text-align: center;
-    padding: 15px;
+    padding: 18px 20px 4px;
   }
   h3 {
-    font-size: 16px;
-    color: var(--color-font);
-    line-height: 1.3;
-    padding-bottom: 15px;
-    font-size: 15px;
+    color: var(--fmd-faint);
+    padding-bottom: 12px;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 }
 .content {
   flex: auto;
-  padding: 15px;
+  padding: 16px 20px 6px;
   display: flex;
   flex-flow: column nowrap;
-  gap: 15px;
+  gap: 18px;
 }
 .theme {
   display: flex;
   flex-flow: row wrap;
-  // padding: 0 15px;
+  gap: 16px 14px;
 
-  li {
+  .item {
     display: flex;
     flex-flow: column nowrap;
     align-items: center;
+    width: 124px;
+    color: var(--fmd-muted);
     cursor: pointer;
-    // color: var(--color-primary);
-    margin-right: 4px;
-    transition: color .3s ease;
-    margin-bottom: 15px;
-    width: 86px;
+    transition: color .2s ease, transform .3s var(--fmd-ease);
 
-    &:last-child {
-      margin-right: 0;
+    &:hover {
+      color: var(--fmd-foreground);
+      transform: translateY(-2px);
     }
 
     &.active {
-      color: var(--color-primary-theme);
-      .bg {
-        border-color: var(--color-primary-theme);
-      }
+      color: var(--fmd-foreground);
+      &:hover { transform: none; }
     }
-
-    .bg {
-      display: block;
-      width: 36px;
-      height: 36px;
-      margin-bottom: 5px;
-      border: 2px solid transparent;
-      padding: 2px;
-      transition: border-color .3s ease;
-      border-radius: 5px;
-      &:after {
-        display: block;
-        content: ' ';
-        width: 100%;
-        height: 100%;
-        border-radius: @radius-border;
-        background-position: center;
-        background-size: cover;
-        background-repeat: no-repeat;
-        background-color: var(--color-primary-theme);
-        background-image: var(--background-image-theme);
-      }
+    // 选中态用"高光色"描边：主题色描在同类缩略图上会糊掉
+    &.active > :first-child {
+      outline: 2px solid var(--fmd-hi);
+      outline-offset: 3px;
     }
 
     label {
       width: 100%;
+      margin-top: 10px;
+      overflow: hidden;
+      font-size: 12px;
+      font-weight: 600;
       text-align: center;
-      height: 1.2em;
-      font-size: 14px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 }
 
 .note {
-  padding: 8px 15px;
-  font-size: 13px;
-  line-height: 1.25;
-  color: var(--color-font);
-  // p {
-  //   + p {
-  //     margin-top: 5px;
-  //   }
-  // }
+  padding: 6px 20px 16px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--fmd-faint);
 }
-
 </style>

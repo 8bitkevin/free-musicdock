@@ -1,5 +1,5 @@
 <template>
-  <div :class="[$style.footer, 'fmd-glass']">
+  <div v-lens="{ bevel: 22, blur: 20, dispersion: 0.16 }" :class="[$style.footer, 'fmd-glass', 'fmd-glass--hero']">
     <div :class="$style.footerLeft">
       <control-btns />
       <div :class="$style.progressContainer">
@@ -150,18 +150,21 @@ const {
     outline-offset: 2px;
   }
 }
-/* Apple Music 式：纯字形播放按钮，无底色/渐变/光环 */
+/* 主播放按钮与播放坞一致：一块"光"（暗色下纯白，亮色下着墨） */
 .playBtnMain {
-  width: 44px;
-  height: 44px;
-  color: var(--fmd-foreground);
+  width: 46px;
+  height: 46px;
+  background: var(--fmd-hi-skin);
+  color: var(--fmd-hi-ink);
+  box-shadow: var(--fmd-hi-light);
 
   svg {
-    width: 30px;
-    height: 30px;
+    width: 22px;
+    height: 22px;
   }
   &:hover {
-    color: color-mix(in srgb, var(--fmd-foreground) 78%, transparent);
+    color: var(--fmd-hi-ink);
+    box-shadow: var(--fmd-hi-light), 0 0 0 5px var(--fmd-selection);
   }
 }
 

@@ -1,5 +1,5 @@
 <template>
-  <div :class="['player-dock', `player-dock--${variant}`, 'fmd-glass']">
+  <div v-lens="{ bevel: 22, blur: 20, dispersion: 0.16 }" :class="['player-dock', `player-dock--${variant}`, 'fmd-glass', 'fmd-glass--hero']">
     <div class="player-dock__cover-bg" :style="coverStyle" aria-hidden="true" />
 
     <div class="player-dock__track">

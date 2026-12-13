@@ -33,28 +33,36 @@ export default {
 .btn {
   display: inline-block;
   border: none;
-  border-radius: @form-radius;
+  // 凹槽玻璃：面板上的次级按钮
+  border-radius: var(--fmd-radius-sm);
   cursor: pointer;
   padding: 8px 15px;
-  color: var(--color-button-font);
+  color: var(--fmd-foreground);
   outline: none;
-  transition: background-color 0.2s ease;
-  background-color: var(--color-button-background);
+  transition:
+    background-color .18s ease,
+    box-shadow .18s ease,
+    transform .25s var(--fmd-ease);
+  background: var(--fmd-recessed-skin);
+  box-shadow: var(--fmd-recessed-light);
   font-size: 14px;
+  font-weight: 500;
   &[disabled] {
     opacity: .4;
     cursor: default;
   }
 
   &.outline {
-    background-color: transparent;
+    background: transparent;
+    box-shadow: none;
   }
 
   &:hover {
-    background-color: var(--color-button-background-hover);
+    background: var(--fmd-glass-hover-skin);
   }
   &:active {
-    background-color: var(--color-button-background-active);
+    background: var(--fmd-glass-active);
+    transform: scale(.97);
   }
 }
 
