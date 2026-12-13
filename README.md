@@ -25,6 +25,32 @@
 - Windows 10 及以上（x64 / arm64）
 - macOS（Intel / Apple Silicon）
 
+## 下载与安装
+
+从 [Releases](https://github.com/8bitkevin/free-musicdock/releases) 下载对应平台的安装包：
+
+- Windows：`*-Setup.exe` 安装版或 `*-green.7z` 免安装版（SmartScreen 提示时选「仍要运行」）
+- macOS：Intel 选 `x64.dmg`，Apple Silicon 选 `arm64.dmg`
+
+### macOS 提示「已损坏，无法打开」？
+
+当前 Release 为**未签名、未公证**的预览构建，macOS Gatekeeper 会把带隔离属性的应用直接报「已损坏」。把下面的命令整段复制到「终端」执行即可（以 0.3.0 为例，其他版本替换数字）：
+
+```bash
+# 1. 挂载并安装（若已手动拖入 /Applications 可跳过前三行）
+hdiutil attach ~/Downloads/FreeMusicDock-0.3.0-arm64.dmg -nobrowse
+cp -R "/Volumes/Free MusicDock v0.3.0/FreeMusicDock.app" /Applications/
+hdiutil detach "/Volumes/Free MusicDock v0.3.0"
+
+# 2. 移除 Gatekeeper 隔离属性（关键一步）
+xattr -dr com.apple.quarantine /Applications/FreeMusicDock.app
+
+# 3. 打开
+open -a FreeMusicDock
+```
+
+正式签名与公证待 Developer ID 凭据就绪后接入，届时不再需要这一步。
+
 ## 技术栈
 
 - Electron 43

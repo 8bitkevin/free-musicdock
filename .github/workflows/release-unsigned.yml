@@ -202,8 +202,10 @@ jobs:
         run: |
           {
             printf '%s\n\n' '> 这是未签名、未公证的预览构建，仅用于小范围分发。'
-            printf '%s\n\n' '> macOS 首次打开如被拦截：右键应用选择“打开”，或执行 xattr -dr com.apple.quarantine /Applications/FreeMusicDock.app；Windows 可能出现 SmartScreen 提示，选择“仍要运行”。'
-            printf '%s\n\n' '> 应用内“软件更新”只负责检查版本并提示，当前不支持自动安装，请下载本页安装包覆盖安装。'
+            printf '%s\n\n' '> ⚠️ macOS 安装提示「已损坏，无法打开」是 Gatekeeper 对未签名应用的拦截，应用本身没有问题。把下载的 dmg 安装到 /Applications 后，在终端执行：'
+            printf '%s\n\n' '> ```\n> xattr -dr com.apple.quarantine /Applications/FreeMusicDock.app\n> ```\n> 完整安装步骤见 [README「下载与安装」](https://github.com/8bitkevin/free-musicdock#下载与安装)。'
+            printf '%s\n\n' '> Windows 可能出现 SmartScreen 提示，选择「仍要运行」即可。'
+            printf '%s\n\n' '> 应用内「软件更新」只负责检查版本并提示，当前不支持自动安装，请下载本页安装包覆盖安装。'
             printf '%s\n' '## 下载'
             printf '%s\n' '- Windows x64 / arm64：Setup 安装包或 7z 免安装版'
             printf '%s\n' '- macOS：Intel 选 x64，Apple Silicon 选 arm64'
