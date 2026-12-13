@@ -1,11 +1,9 @@
 <template>
   <div :class="[$style.aside, { [$style.fullscreen]: isFullscreen }]">
     <ControlBtns v-if="appSetting['common.controlBtnPosition'] == 'left'" />
-    <div :class="$style.brand" aria-label="Free MusicDock">
-      <div :class="$style.mark" aria-hidden="true">
-        <i /><i /><i /><i />
-      </div>
-    </div>
+    <router-link :class="$style.brand" :to="{ path: '/search' }" aria-label="Free MusicDock" title="Free MusicDock">
+      <img :class="$style.mark" :src="brandIcon" alt="" draggable="false">
+    </router-link>
     <NavBar />
   </div>
 </template>
@@ -13,6 +11,7 @@
 <script setup>
 import { isFullscreen } from '@renderer/store'
 import { appSetting } from '@renderer/store/setting'
+import brandIcon from '@renderer/assets/images/brand-icon.png'
 
 import ControlBtns from './ControlBtns.vue'
 import NavBar from './NavBar.vue'
@@ -40,39 +39,40 @@ import NavBar from './NavBar.vue'
 .brand {
   display: flex;
   flex: none;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 66px;
-  color: var(--fmd-foreground);
+  text-decoration: none;
+  -webkit-app-region: no-drag;
+  outline: none;
+
+  &:focus-visible .mark {
+    outline: 2px solid var(--fmd-accent);
+    outline-offset: 3px;
+  }
 }
 
 .mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
+  display: block;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--fmd-edge);
   border-radius: var(--fmd-radius-sm);
-  background: linear-gradient(145deg, color-mix(in srgb, var(--fmd-accent) 82%, #fff), var(--fmd-accent));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.45),
-    0 7px 18px color-mix(in srgb, var(--fmd-accent) 24%, transparent);
-  transform: rotate(-5deg);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--fmd-foreground) 16%, transparent);
+  transition: transform 240ms var(--fmd-spring), box-shadow 240ms var(--fmd-ease);
 
-  i {
-    display: block;
-    width: 2px;
-    border-radius: 2px;
-    background: #fff;
-    opacity: 0.92;
+  .brand:hover & {
+    transform: translateY(-1px) scale(1.04);
+    box-shadow: 0 9px 22px color-mix(in srgb, var(--fmd-foreground) 22%, transparent);
   }
-  i:nth-child(1) { height: 7px; }
-  i:nth-child(2) { height: 16px; }
-  i:nth-child(3) { height: 11px; }
-  i:nth-child(4) { height: 19px; }
+  .brand:active & {
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark { transition: none; }
+  .brand:hover .mark,
+  .brand:active .mark { transform: none; }
 }
 
 </style>

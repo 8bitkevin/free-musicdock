@@ -163,6 +163,22 @@ const classes = computed(() => [
   fill: currentColor;
 }
 
+/* 无显式 class 的槽位图标由组件统一给尺寸，避免百分比属性塌缩为 0。 */
+.glass-button__content :deep(svg:not([class])) {
+  width: 16px;
+  height: 16px;
+}
+
+.glass-button--sm .glass-button__content :deep(svg:not([class])) {
+  width: 14px;
+  height: 14px;
+}
+
+.glass-button--lg .glass-button__content :deep(svg:not([class])) {
+  width: 18px;
+  height: 18px;
+}
+
 .glass-button__content {
   display: inline-flex;
   align-items: center;
