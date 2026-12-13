@@ -261,6 +261,7 @@
 - [ ] 高光：悬停时 `::before` 的 `--fmd-glint` 为 `1`，渐变中心随指针变化
 - [ ] 文字色：根元素上 `--fmd-foreground` / `--fmd-muted` / `--fmd-faint` 非空
 - [ ] 面板入场结束后 `transform` 为 `none`
+- [ ] squircle 角：画镜圈的伪元素（`::before`）`corner-shape` 与宿主一致——`corner-shape` 不随 `border-radius: inherit` 继承，漏掉会在圆角处脱离宿主边界，呈双框
 
 降级与性能：
 

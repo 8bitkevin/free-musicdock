@@ -217,7 +217,16 @@
   --fmd-hi-2: color-mix(in srgb, var(--fmd-ink) 74%, #000);
   --fmd-hi-ink: #ffffff;
   --fmd-hi-shadow: color-mix(in srgb, var(--fmd-ink) 30%, transparent);
-  --fmd-accent-ink: var(--fmd-accent);
+  /* 作文字用的主题色要往墨色压：原色在这类淡染底上对比不足（≈2.7:1） */
+  --fmd-accent-ink: color-mix(in srgb, var(--fmd-accent) 55%, var(--fmd-ink));
+  /* 选中态：亮色下不用墨色填充（过重），按 Material secondaryContainer / Apple 侧栏
+     的做法用主题色淡染 + 深主题色内容；暗色回落到「白即光」 */
+  --fmd-selected-skin: linear-gradient(180deg, color-mix(in srgb, var(--fmd-accent) 18%, transparent), color-mix(in srgb, var(--fmd-accent) 10%, transparent));
+  --fmd-selected-ink: var(--fmd-accent-ink);
+  --fmd-selected-light:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    0 1px 2px var(--fmd-shadow-near),
+    0 8px 20px -10px color-mix(in srgb, var(--fmd-accent) 40%, transparent);
 
   --fmd-saturate: 1.5;
   --fmd-brightness: 1.05;
@@ -419,7 +428,11 @@
 }
 
 @supports (corner-shape: squircle) {
+  /* 镜圈伪元素必须与宿主同形：corner-shape 不随 border-radius: inherit 走，
+     伪元素缺省是正圆角，在圆角处会脱离宿主的 squircle 边界，看起来像两道框 */
   .fmd-glass,
+  .fmd-glass::before,
+  .fmd-glass::after,
   .fmd-sheet {
     corner-shape: squircle;
   }

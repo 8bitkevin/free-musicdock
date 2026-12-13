@@ -169,9 +169,10 @@ export default {
   &.active {
     --fmd-sx: 1;
     --fmd-sy: 1;
-    background: var(--fmd-hi-skin);
-    color: var(--fmd-hi-ink);
-    box-shadow: var(--fmd-hi-light);
+    /* 亮色主题用主题色淡染（--fmd-selected-*），暗色回落到「白即光」的 hi */
+    background: var(--fmd-selected-skin, var(--fmd-hi-skin));
+    color: var(--fmd-selected-ink, var(--fmd-hi-ink));
+    box-shadow: var(--fmd-selected-light, var(--fmd-hi-light));
 
     .icon { transform: scale(1.04); }
     .label { font-weight: 640; }
