@@ -212,7 +212,7 @@ export default {
   position: relative;
   max-width: 100%;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 560;
   letter-spacing: 0.015em;
   line-height: 1;
@@ -223,7 +223,7 @@ export default {
 @media (max-width: 960px) {
   .menu { padding-right: 8px; padding-left: 8px; }
   .link { height: 60px; }
-  .label { font-size: 10.5px; }
+  .label { font-size: 11.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -189,7 +189,7 @@ export default {
   border-radius: var(--fmd-radius-pill);
   background: color-mix(in srgb, var(--fmd-accent) 8%, transparent);
   color: var(--fmd-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 

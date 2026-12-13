@@ -90,8 +90,8 @@ const updatePreservesPitch = (enabled) => {
 
   &.active {
     svg {
-      color: var(--color-primary);
-      opacity: .8;
+      color: var(--fmd-accent-ink, var(--color-primary));
+      opacity: 1;
     }
   }
 }

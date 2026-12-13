@@ -140,18 +140,25 @@
 [data-theme='dark'] {
   color-scheme: dark;
   --fmd-app-base: #0c0e18;
+  /* 文字三档按 WCAG AA + APCA 双口径校准（见 tests/unit/contrast-tokens.test.ts）：
+     foreground ≥ 12:1（正文级）；muted 78% 保证悬停玻璃（白 19% 叠加）上仍 ≥ 4.5:1
+     （基准取五套主题中最亮的紫气东来场景）；faint 55% 才能撑住 10-12px 的表头/弱化标签。
+     旧值 62%/40% 在悬停玻璃上跌破 AA。 */
   --fmd-foreground: color-mix(in srgb, var(--fmd-ink) 94%, transparent);
-  --fmd-muted: color-mix(in srgb, var(--fmd-ink) 62%, transparent);
-  --fmd-faint: color-mix(in srgb, var(--fmd-ink) 40%, transparent);
+  --fmd-muted: color-mix(in srgb, var(--fmd-ink) 78%, transparent);
+  --fmd-faint: color-mix(in srgb, var(--fmd-ink) 55%, transparent);
   --fmd-hi: #ffffff;
-  /* 歌词：未唱的行退到背景里，正在唱/已唱的全亮 */
-  --fmd-lrc-idle: color-mix(in srgb, var(--fmd-ink) 50%, transparent);
+  /* 歌词：未唱的行退到背景里，正在唱/已唱的全亮（idle 为大字展示文，APCA ≥ 45） */
+  --fmd-lrc-idle: color-mix(in srgb, var(--fmd-ink) 55%, transparent);
   --fmd-lrc-on: var(--fmd-ink);
   --fmd-hi-2: #ece7fb;
   --fmd-hi-ink: #1a1330;
   --fmd-hi-shadow: rgb(255 255 255 / 0.32);
   /* 作为文字用的主题色：暗色下主题色压在同类底色上对比不足，往白色提一档 */
   --fmd-accent-ink: color-mix(in srgb, var(--fmd-accent) 52%, #fff);
+  /* 列表角标（来源/音质）：主题给的原始色压在暗色胶囊上不够亮，往白色提 */
+  --fmd-badge-warm: color-mix(in srgb, var(--color-badge-secondary, var(--fmd-warm)) 60%, #fff);
+  --fmd-badge-alt: color-mix(in srgb, var(--color-badge-tertiary, #1cc8b0) 55%, #fff);
 
   --fmd-saturate: 1.65;
   --fmd-brightness: 1.03;
@@ -208,17 +215,24 @@
 [data-theme='light'] {
   color-scheme: light;
   --fmd-app-base: #eef1f5;
+  /* 文字三档按 WCAG AA + APCA 双口径校准（见 tests/unit/contrast-tokens.test.ts）：
+     淡染玻璃底上 66%/46% 的旧值只够装饰级，12px 常规文字必须更重。 */
   --fmd-foreground: var(--fmd-ink);
-  --fmd-muted: color-mix(in srgb, var(--fmd-ink) 66%, transparent);
-  --fmd-faint: color-mix(in srgb, var(--fmd-ink) 46%, transparent);
-  --fmd-lrc-idle: color-mix(in srgb, var(--fmd-ink) 52%, transparent);
+  --fmd-muted: color-mix(in srgb, var(--fmd-ink) 78%, transparent);
+  --fmd-faint: color-mix(in srgb, var(--fmd-ink) 68%, transparent);
+  --fmd-lrc-idle: color-mix(in srgb, var(--fmd-ink) 58%, transparent);
   --fmd-lrc-on: var(--fmd-ink);
   --fmd-hi: color-mix(in srgb, var(--fmd-ink) 88%, #000);
   --fmd-hi-2: color-mix(in srgb, var(--fmd-ink) 74%, #000);
   --fmd-hi-ink: #ffffff;
   --fmd-hi-shadow: color-mix(in srgb, var(--fmd-ink) 30%, transparent);
-  /* 作文字用的主题色要往墨色压：原色在这类淡染底上对比不足（≈2.7:1） */
-  --fmd-accent-ink: color-mix(in srgb, var(--fmd-accent) 55%, var(--fmd-ink));
+  /* 作文字用的主题色要往墨色压：35% 混墨才能在淡染底上过 AA
+     （55% 原值实测 3.0-3.5:1，见门禁测试） */
+  --fmd-accent-ink: color-mix(in srgb, var(--fmd-accent) 35%, var(--fmd-ink));
+  /* 列表角标（来源/音质）：主题给的原始色压在浅色胶囊上不够重，往墨色压
+     （badge 色只留 30%，墨 70%；color-mix 的 N% 是第一个颜色的占比） */
+  --fmd-badge-warm: color-mix(in srgb, var(--color-badge-secondary, var(--fmd-warm)) 30%, var(--fmd-ink));
+  --fmd-badge-alt: color-mix(in srgb, var(--color-badge-tertiary, #1cc8b0) 30%, var(--fmd-ink));
   /* 选中态：亮色下不用墨色填充（过重），按 Material secondaryContainer / Apple 侧栏
      的做法用主题色淡染 + 深主题色内容；暗色回落到「白即光」 */
   --fmd-selected-skin: linear-gradient(180deg, color-mix(in srgb, var(--fmd-accent) 18%, transparent), color-mix(in srgb, var(--fmd-accent) 10%, transparent));

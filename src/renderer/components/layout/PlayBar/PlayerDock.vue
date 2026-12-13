@@ -60,7 +60,7 @@
     <div class="player-dock__actions">
       <ControlBtns />
       <GlassButton variant="ghost" size="sm" icon-only :aria-label="$t('player__queue_title')" @click="queueOpen = true">
-        <svg width="100%" height="100%" viewBox="0 0 24 24" aria-hidden="true">
+        <svg class="player-dock__queue-icon" viewBox="0 0 24 24" aria-hidden="true">
           <use xlink:href="#icon-queue" />
         </svg>
       </GlassButton>

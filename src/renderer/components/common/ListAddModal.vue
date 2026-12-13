@@ -206,7 +206,7 @@ export default {
 }
 
 .name {
-  color: var(--color-primary);
+  color: var(--fmd-accent-ink, var(--color-primary));
 }
 
 .btnContent {

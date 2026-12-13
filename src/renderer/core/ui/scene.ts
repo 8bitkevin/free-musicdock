@@ -80,12 +80,12 @@ export const renderScene = (scene: FMD.ThemeScene, w: number, h: number): string
 
   ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over'
   for (const [cx, cy, rx, ry, color, alpha] of scene.blobs) {
-    drawBlob(ctx, cx * w, cy * h, rx * m, ry * m, color, dark ? alpha * 0.5 : alpha)
+    drawBlob(ctx, cx * w, cy * h, rx * m, ry * m, color, dark ? alpha * 0.58 : alpha)
   }
   for (let i = 0; i < scene.bokeh; i++) {
     const r = (0.028 + rnd() * rnd() * 0.1) * m
     const warm = rnd() < scene.warmShare
-    const alpha = (dark ? 0.09 : 0.2) + rnd() * (dark ? 0.16 : 0.26)
+    const alpha = (dark ? 0.11 : 0.2) + rnd() * (dark ? 0.18 : 0.26)
     // 散景偏向窗口左缘与下缘：中间总被内容面板盖住，只有浮在场景上的玻璃
     //（导航片、播放坞）折射得到它们
     const u = rnd()

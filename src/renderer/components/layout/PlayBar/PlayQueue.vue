@@ -125,8 +125,8 @@ const remove = (item: FMD.Music.MusicInfo) => {
 
 .play-queue__index {
   flex: none;
-  width: 20px;
-  font-size: 11px;
+  width: 22px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--fmd-muted);
 }
@@ -150,7 +150,7 @@ const remove = (item: FMD.Music.MusicInfo) => {
 }
 
 .play-queue__singer {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fmd-muted);
 }
 

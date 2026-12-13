@@ -397,11 +397,13 @@ export default {
   }
   :global {
     .label-source {
-      color: var(--color-primary);
+      /* 作文字用的主题色必须走 accent-ink（设计系统 §9.4）：
+         裸主色压在深/浅列表底上都过不了 AA（暗 3.9 / 亮 2.26） */
+      color: var(--fmd-accent-ink);
       padding: 5px;
-      font-size: .8em;
+      font-size: 12px;
+      font-weight: 560;
       line-height: 1.2;
-      opacity: .75;
       display: inline-block;
     }
   }

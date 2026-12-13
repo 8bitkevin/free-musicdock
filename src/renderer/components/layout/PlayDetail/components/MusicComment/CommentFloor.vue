@@ -122,7 +122,8 @@ export default {
 }
 .likes {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   padding-top: 3px;
   align-self: flex-start;

@@ -87,6 +87,14 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   color: var(--color-font);
 
+  /* 视觉保持红绿灯原尺寸，热区外扩到 ≥24×24（WCAG 2.5.8） */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+  }
+
   &.min {
     background-color: var(--color-btn-min);
   }

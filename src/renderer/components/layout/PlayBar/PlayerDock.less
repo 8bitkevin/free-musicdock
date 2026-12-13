@@ -121,8 +121,8 @@
 
 .player-dock__status {
   overflow: hidden;
-  color: var(--fmd-faint);
-  font-size: 10.5px;
+  color: var(--fmd-muted);
+  font-size: 11px;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -200,8 +200,8 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  color: var(--fmd-faint);
-  font-size: 10px;
+  color: var(--fmd-muted);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 
@@ -258,9 +258,10 @@
     outline-offset: 2px;
   }
 
-  :deep(svg) {
-    max-width: 22px;
-    max-height: 22px;
+  /* 带 class 的图标不受 GlassButton 默认尺寸影响，这里显式给 22px。 */
+  :deep(svg.player-dock__queue-icon) {
+    width: 22px;
+    height: 22px;
   }
 }
 
@@ -285,7 +286,7 @@
   .player-dock__timeline {
     gap: 5px;
 
-    > span { font-size: 9px; }
+    > span { font-size: 10px; }
   }
 }
 

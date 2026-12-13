@@ -107,11 +107,13 @@ const toggleMode = (mode) => {
   cursor: pointer;
   background-color: transparent;
   border: none;
-  width: 24px;
+  /* 命中目标 ≥24×24（WCAG 2.5.8），与 --fmd-control-sm 同档 */
+  width: 28px;
+  height: 28px;
   display: flex;
   flex-flow: column nowrap;
   padding: 0;
-  opacity: .6;
+  opacity: .72;
 
   svg {
     transition: opacity @transition-fast;
@@ -129,6 +131,11 @@ const toggleMode = (mode) => {
   flex-flow: row nowrap;
   font-size: 14px;
   gap: 10px;
+
+  .btn {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 

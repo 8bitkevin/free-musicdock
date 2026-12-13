@@ -165,12 +165,13 @@
 | 令牌 | dark | light | 用途 |
 | --- | --- | --- | --- |
 | `--fmd-foreground` | 墨色 94% | 墨色 | 主文本 |
-| `--fmd-muted` | 墨色 62% | 墨色 66% | 次文本、导航标签 |
-| `--fmd-faint` | 墨色 40% | 墨色 46% | 表头、弱化标签 |
-| `--fmd-lrc-idle` / `--fmd-lrc-on` | 墨色 50% / 墨色 | 墨色 52% / 墨色 | 歌词未唱 / 已唱 |
+| `--fmd-muted` | 墨色 78% | 墨色 78% | 次文本、导航标签、表头 |
+| `--fmd-faint` | 墨色 55% | 墨色 68% | 弱化标签 |
+| `--fmd-lrc-idle` / `--fmd-lrc-on` | 墨色 55% / 墨色 | 墨色 58% / 墨色 | 歌词未唱 / 已唱 |
 | `--fmd-hi` / `--fmd-hi-2` | `#fff` / `#ece7fb` | 墨色 88% / 74% 混黑 | 「光」的渐变 |
 | `--fmd-hi-ink` | `#1a1330` | `#fff` | 光面上的文字 |
-| `--fmd-accent-ink` | 主色 52% 混白 | 主色 | 作文字用的主题色（设置页当前项） |
+| `--fmd-accent-ink` | 主色 52% 混白 | 主色 35% 混墨 | 作文字用的主题色（设置页当前项、列表角标） |
+| `--fmd-badge-warm` / `--fmd-badge-alt` | badge 色 60%/55% 混白 | badge 色 30% 混墨 | 音质/来源角标文字 |
 | `--fmd-glass-top` / `--fmd-glass-bottom` | 白 11% / 3% | 白 66% / 36% | 清玻璃渐变 |
 | `--fmd-glass-hover-top` / `bottom` | 白 19% / 6% | 白 84% / 56% | 悬停 |
 | `--fmd-glass-active` / `--fmd-glass-clear` | 白 17% / 3% | 白 86% / 30% | 按下 / 轻玻璃 |
@@ -237,7 +238,9 @@
 - `prefers-contrast: more` 另加一圈前景色描边。
 - `prefers-reduced-motion: reduce`：取消弹簧、缩放、面板入场与镜圈过渡，只保留颜色变化。
 - 键盘焦点：`outline: 2px solid var(--fmd-accent)`，不要 `outline: none`。
-- 文字对比度：正文 ≥ 4.5:1，大文本 ≥ 3:1。
+- 文字对比度：正文 ≥ 4.5:1，大文本 ≥ 3:1（WCAG 2.x AA）。次级文字（`--fmd-muted`/`--fmd-faint`）还要过 APCA：12–16px 的流畅文字 Lc ≥ 60，大字展示文 Lc ≥ 45——WCAG 对深底中灰文字过宽，APCA 才是感知口径。判定基准取最不利背景（悬停玻璃 = 白 19% 叠场景中部），由 `tests/unit/contrast-tokens.test.ts` 固化，改令牌必须跑 `pnpm test`。
+- 命中目标 ≥ 24×24（WCAG 2.5.8）：小图标控件用热区外扩（`::after` 负 inset）保持视觉尺寸，或直接对齐 `--fmd-control-sm`（28px）。
+- 小字号：常规文字最小 12px；数字类（序号、时长、计数）加 `font-variant-numeric: tabular-nums`。深色 scheme 不用 `-webkit-font-smoothing: antialiased`（笔画变细会加重浅字发灰）。
 
 ## 11. Electron 注意事项
 
@@ -252,8 +255,9 @@
 
 - [ ] 所有玻璃都有可见背景，没有嵌套玻璃
 - [ ] 尺寸只使用 sm/md/lg，形状只使用 `--fmd-radius-*`
-- [ ] 五套主题下亮色/暗色对比度达标
-- [ ] 键盘焦点可见
+- [ ] 五套主题下亮色/暗色对比度达标（`pnpm test` 的 contrast-tokens 门禁 + 截图像素抽查）
+- [ ] 键盘焦点可见，命中目标 ≥ 24×24
+- [ ] 常规文字 ≥ 12px，数字类带 tabular-nums
 
 **计算样式自检**（以下每一项都曾静默失效过，截图看不出原因，必须读计算值）：
 

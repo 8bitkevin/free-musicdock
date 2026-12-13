@@ -19,12 +19,19 @@
   --color-list-header-border-bottom: 1px solid var(--fmd-line);
 }
 
-[data-theme='dark'] {
+/* legacy 文字色阶桥接到 fmd 三档。:root[data-theme] 的特异性 (0,2,0) 必须高于
+   bootstrap 注入的 dom_style `:root` 主题色阶 (0,1,0)——否则 root 上主题 JSON 的
+   --color-450（墨 46% 阶）会赢，直接引用它的规则压在淡染底上只有 ~2.2:1 */
+:root[data-theme='dark'],
+:root[data-theme='light'] {
   --color-font: var(--fmd-foreground);
   --color-font-label: var(--fmd-muted);
   --color-450: var(--fmd-muted);
   --color-550: var(--fmd-muted);
   --color-850: var(--fmd-foreground);
+}
+
+[data-theme='dark'] {
   --color-button-background: var(--fmd-selection);
   --color-button-background-hover: var(--fmd-well);
   --color-button-background-active: var(--fmd-glass-active);
@@ -33,6 +40,11 @@
 #root {
   color: var(--fmd-foreground);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", sans-serif;
+}
+
+/* macOS 上 antialiased 会把笔画压细：亮色（深字浅底）影响小，
+   暗色浅字会明显"发灰"，走默认平滑保持笔画饱满 */
+[data-theme='light'] #root {
   -webkit-font-smoothing: antialiased;
 }
 
@@ -141,8 +153,8 @@
 
 .fmd-content-panel table th {
   height: 44px;
-  color: var(--fmd-faint);
-  font-size: 10.5px;
+  color: var(--fmd-muted);
+  font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.09em;
   line-height: 44px;
@@ -182,9 +194,23 @@
   border-radius: var(--fmd-radius-pill);
   background: var(--fmd-pill);
   color: var(--fmd-pill-ink);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
+}
+
+/* 列表角标文字按 scheme 提亮/压重（§7.1）：原始主题色压在胶囊上过不了 AA。
+   与 index.less 的 .badge.badge-theme-* 同特异性（0,2,0），靠加载顺序在后取胜 */
+.badge.badge-theme-primary {
+  color: var(--fmd-accent-ink);
+}
+
+.badge.badge-theme-secondary {
+  color: var(--fmd-badge-warm);
+}
+
+.badge.badge-theme-tertiary {
+  color: var(--fmd-badge-alt);
 }
 
 /* 磨砂面板：设置页 */
@@ -221,8 +247,8 @@
 
 .fmd-settings-panel h3 {
   margin: 20px 4px 12px;
-  color: var(--fmd-faint);
-  font-size: 11px;
+  color: var(--fmd-muted);
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;

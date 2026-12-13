@@ -79,13 +79,14 @@ export default {
   transition: color @transition-normal;
 
 
+  /* 作文字用的主题色走 accent-ink：裸主色压淡染底过不了 AA（§9.4） */
   &:hover {
-    color: var(--color-primary);
+    color: var(--fmd-accent-ink, var(--color-primary));
   }
 
 
   &.active {
-    color: var(--color-primary);
+    color: var(--fmd-accent-ink, var(--color-primary));
     cursor: default;
 
     >.label {

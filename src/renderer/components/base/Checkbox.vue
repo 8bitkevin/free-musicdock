@@ -159,7 +159,8 @@ export default {
   height: 1em;
   cursor: pointer;
   display: flex;
-  color: var(--color-primary);
+  /* 图形类控件用 accent-ink 保证非文字对比 ≥3:1（§9.4） */
+  color: var(--fmd-accent-ink, var(--color-primary));
   // border: 1px solid #ccc;
   &:after {
     position: absolute;
