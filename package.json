@@ -1,6 +1,6 @@
 {
   "name": "free-musicdock",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Free MusicDock - 免费的音乐聚合播放器",
   "packageManager": "pnpm@12.21.0",
   "main": "./dist/main.js",

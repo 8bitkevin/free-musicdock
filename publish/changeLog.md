@@ -1,17 +1,9 @@
 ### 新增
 
-- Free MusicDock 0.1.0 首个版本
-- 多音源搜索、播放队列、歌词、本地音乐与下载
-- WebDAV 数据同步与诊断
-- 本地开放 API 与 Scheme URL
+- 新增浅色主题「晴空琉璃」：淡蓝天空场景与纯透明玻璃质感
+- 晴空琉璃成为默认主题
 
-### 工程
+### 变更
 
-- Electron 43 + Vue 3 + TypeScript strict
-- electron-vite 6 + pnpm
-- SQLite v3 + Kysely
-
-### 平台
-
-- Windows 10 及以上
-- macOS（Intel / Apple Silicon）
+- 移除「道法自然」跟随系统主题：主题改为仅随用户选择切换，亮/暗主题对设置不再可用
+- 原跟随系统设置升级后会自动落到系统深浅色对应的内置主题，重新选择一次即固定，无需其他迁移
