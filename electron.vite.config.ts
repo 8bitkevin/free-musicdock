@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { execSync } from 'node:child_process'
 import { defineConfig } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
 import electronRenderer from 'vite-plugin-electron-renderer'
@@ -13,6 +14,21 @@ const themeImagesDir = path.join(srcDir, 'common/theme/images')
 const userApiHtml = path.join(srcDir, 'main/modules/userApi/renderer/user-api.html')
 const distDir = path.join(repoRoot, 'dist')
 const packageVersion = (JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as { version: string }).version
+
+// 构建期注入提交信息，工作区不干净或非 git 环境时留空
+const gitInfo = (() => {
+  try {
+    if (process.env.IS_CI && execSync('git status --porcelain', { cwd: repoRoot }).toString().trim()) {
+      throw new Error('Working directory is not clean')
+    }
+    return {
+      commitId: execSync('git log -1 --pretty=format:"%H"', { cwd: repoRoot }).toString().trim(),
+      commitDate: execSync('git log -1 --pretty=format:"%ad" --date=iso-strict', { cwd: repoRoot }).toString().trim(),
+    }
+  } catch {
+    return { commitId: '', commitDate: '' }
+  }
+})()
 
 // 原生模块与 WebView 无法打包，运行时由 node_modules / Electron 提供
 const nodeExternals = [
@@ -136,6 +152,8 @@ export default defineConfig(({ command }) => {
       define: {
         'process.env.NODE_ENV': JSON.stringify(nodeEnv),
         __APP_VERSION__: JSON.stringify(packageVersion),
+        COMMIT_ID: JSON.stringify(gitInfo.commitId),
+        COMMIT_DATE: JSON.stringify(gitInfo.commitDate),
         // buffer polyfill 依赖 global
         global: 'globalThis',
       },
