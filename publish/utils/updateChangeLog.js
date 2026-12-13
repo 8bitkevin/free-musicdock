@@ -25,7 +25,8 @@ const updateChangeLog = async(newVerNum, newChangeLog) => {
   let changeLog = fs.readFileSync(changelogPath, 'utf-8')
   const prevVer = await getPrevVer()
   const log = `## [${newVerNum}](${pkg.repository.url.replace(/^git\+(http.+)\.git$/, '$1')}/compare/v${prevVer}...v${newVerNum}) - ${formatTime()}\n\n${newChangeLog}`
-  fs.writeFileSync(changelogPath, changeLog.replace(/(## \[(?:\d+\.))/, log + '\n$1'), 'utf-8')
+  // 兼容 `## [0.2.0](url)` 与 `## 0.1.0` 两种既有标题格式，插入到第一个版本条目之前
+  fs.writeFileSync(changelogPath, changeLog.replace(/(##\s+\[?\d+\.\d+\.\d+\]?)/, log + '\n$1'), 'utf-8')
 }
 
 // const renderChangeLog = md => md_renderer(md)
