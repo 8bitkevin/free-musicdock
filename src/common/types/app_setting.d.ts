@@ -586,16 +586,6 @@ declare global {
       'theme.id': string
 
       /**
-       * 亮色主题id
-       */
-      'theme.lightId': string
-
-      /**
-       * 暗色主题id
-       */
-      'theme.darkId': string
-
-      /**
        * 是否显示热门搜索
        */
       'search.isShowHotSearch': boolean

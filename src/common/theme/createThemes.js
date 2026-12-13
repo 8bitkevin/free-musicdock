@@ -156,6 +156,41 @@ const defaultThemes = [
       '--color-badge-tertiary': '#e8558c',
     },
   },
+  {
+    // 浅色透明玻璃：淡蓝天空铺底，白云与水面光斑给玻璃可折射的细部，
+    // 主色取截图里那种柔和的天青蓝，材质走 light scheme 的白磨砂
+    id: 'glass',
+    name: '晴空琉璃',
+    isDark: false,
+    isDarkFont: false,
+    scene: {
+      scheme: 'light', seed: 87, bokeh: 26,
+      top: '#e3f1fc', mid: '#c8e3f8', bottom: '#98c4ea',
+      glow: '#ffffff', warm: '#ffd9e8', warmShare: 0.14,
+      blobs: [
+        [0.16, -0.08, 0.44, 0.34, '#ffffff', 0.62],
+        [0.78, 0.0, 0.42, 0.3, '#ffffff', 0.52],
+        [0.02, 0.3, 0.28, 0.34, '#ffffff', 0.42],
+        [1.04, 0.36, 0.26, 0.4, '#ffdcec', 0.26],
+        [0.3, 1.02, 0.52, 0.3, '#8ab9ec', 0.42],
+        [0.88, 1.04, 0.46, 0.28, '#7db4ec', 0.4],
+      ],
+    },
+    config: {
+      primary: 'rgb(56, 136, 222)',
+      font: 'rgb(14, 34, 58)',
+      '--color-app-background': 'transparent',
+      '--color-main-background': 'transparent',
+      '--color-nav-font': 'var(--color-primary)',
+      '--background-image': 'none',
+      '--background-image-position': 'center',
+      '--background-image-size': 'cover',
+      ...controlBtns,
+      '--color-badge-primary': 'var(--color-primary)',
+      '--color-badge-secondary': '#e8a02e',
+      '--color-badge-tertiary': '#9a6cf2',
+    },
+  },
 ]
 
 const themes = defaultThemes.map(({ config: { primary, font, ...extInfo }, scene, ...themeInfo }) => {

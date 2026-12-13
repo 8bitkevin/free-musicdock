@@ -249,11 +249,7 @@ const copyTheme = (theme: FMD.Theme): FMD.Theme => {
 export const getTheme = () => {
   // fs.promises.readdir()
   const shouldUseDarkColors = nativeTheme.shouldUseDarkColors
-  let themeId = global.fmd.appSetting['theme.id'] == 'auto'
-    ? shouldUseDarkColors
-      ? global.fmd.appSetting['theme.darkId']
-      : global.fmd.appSetting['theme.lightId']
-    : global.fmd.appSetting['theme.id']
+  let themeId = global.fmd.appSetting['theme.id']
   // themeId = 'naruto'
   // themeId = 'pink'
   // themeId = 'black'
@@ -270,7 +266,8 @@ export const getTheme = () => {
             : `url(${encodePath(joinPath(global.fmdDataPath, 'theme_images', theme.config.extInfo['--background-image']))})`
       }
     } else {
-      themeId = global.fmd.appSetting['theme.id'] == 'auto' && shouldUseDarkColors ? 'black' : 'green'
+      // 主题不存在（旧版本或已移除的 id，如跟随系统的 'auto'）时按系统深浅色兜底
+      themeId = shouldUseDarkColors ? 'black' : 'green'
       theme = themes.find(theme => theme.id == themeId) as FMD.Theme
     }
   }

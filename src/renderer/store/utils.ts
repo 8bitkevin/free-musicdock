@@ -65,21 +65,20 @@ export const findTheme = (themeInfo: FMD.ThemeInfo, id: string): FMD.Theme | und
   return theme
 }
 
-/** 'auto' 按系统深浅色取对应主题；主题不存在（例如已被移除的旧主题）时回退到内置默认 */
-export const resolveTheme = (themeInfo: FMD.ThemeInfo, id: string, lightId: string, darkId: string): FMD.Theme | undefined => {
+/** 主题不存在（例如已被移除的旧主题 id）时按当前深浅色回退到内置默认 */
+export const resolveTheme = (themeInfo: FMD.ThemeInfo, id: string): FMD.Theme | undefined => {
   const useDark = themeShouldUseDarkColors.value
-  let themeId = id == 'auto' ? (useDark ? darkId : lightId) : id
-  let theme = findTheme(themeInfo, themeId)
+  let theme = findTheme(themeInfo, id)
   if (!theme) {
-    themeId = id == 'auto' && useDark ? 'black' : 'green'
+    const themeId = useDark ? 'black' : 'green'
     theme = themeInfo.themes.find(theme => theme.id == themeId) ?? themeInfo.themes[0]
   }
   return theme
 }
 
-export const applyTheme = (id: string, lightId: string, darkId: string, dataPath: string) => {
+export const applyTheme = (id: string, dataPath: string) => {
   getThemes((themeInfo) => {
-    const theme = resolveTheme(themeInfo, id, lightId, darkId)
+    const theme = resolveTheme(themeInfo, id)
     if (!theme) return
     document.documentElement.dataset.theme = theme.isDark ? 'dark' : 'light'
     window.setTheme(buildThemeColors(theme, dataPath))

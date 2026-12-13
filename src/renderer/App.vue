@@ -31,7 +31,7 @@ onMounted(() => {
 
   // 启动时按当前主题铺好场景图（bootstrap 已先写入主题色与明暗）
   getThemes(info => {
-    applyTheme(appSetting['theme.id'], appSetting['theme.lightId'], appSetting['theme.darkId'], info.dataPath)
+    applyTheme(appSetting['theme.id'], info.dataPath)
   })
 
   // const styles = getComputedStyle(document.documentElement)

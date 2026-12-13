@@ -423,7 +423,7 @@ export default {
       if (val) {
         createPreview()
       } else {
-        applyTheme(appSetting['theme.id'], appSetting['theme.lightId'], appSetting['theme.darkId'], themeInfo.dataPath)
+        applyTheme(appSetting['theme.id'], themeInfo.dataPath)
       }
     }
     const handleCancel = () => {
@@ -461,24 +461,11 @@ export default {
         confirmButtonText: window.i18n.t('confirm_button_text'),
       })
       if (!confirm) return
-      let isRequireUpdateSetting = false
       const newSetting = {}
       if (appSetting['theme.id'] == props.themeId) {
-        newSetting['theme.id'] = 'green'
-        isRequireUpdateSetting = true
+        newSetting['theme.id'] = 'glass'
+        updateSetting(newSetting)
       }
-      if (theme.isDark) {
-        if (appSetting['theme.darkId'] == props.themeId) {
-          newSetting['theme.darkId'] = 'black'
-          isRequireUpdateSetting = true
-        }
-      } else {
-        if (appSetting['theme.lightId'] == props.themeId) {
-          newSetting['theme.lightId'] = 'green'
-          isRequireUpdateSetting = true
-        }
-      }
-      if (isRequireUpdateSetting) updateSetting(newSetting)
       if (originBgName) void removeFile(joinPath(themeInfo.dataPath, originBgName))
       await removeTheme(props.themeId)
       const index = themeInfo.userThemes.findIndex(t => t.id == theme.id)

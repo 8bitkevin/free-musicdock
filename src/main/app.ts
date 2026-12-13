@@ -272,7 +272,7 @@ export const listenerAppEvent = (startApp: () => void) => {
 
 const initTheme = () => {
   global.fmd.theme = getTheme()
-  const themeConfigKeys = ['theme.id', 'theme.lightId', 'theme.darkId']
+  const themeConfigKeys = ['theme.id']
   global.fmd.event_app.on('updated_config', (keys) => {
     let requireUpdate = false
     for (const key of keys) {
@@ -282,12 +282,6 @@ const initTheme = () => {
       }
     }
     if (requireUpdate) {
-      global.fmd.theme = getTheme()
-      global.fmd.event_app.theme_change()
-    }
-  })
-  global.fmd.event_app.on('system_theme_change', () => {
-    if (global.fmd.appSetting['theme.id'] == 'auto') {
       global.fmd.theme = getTheme()
       global.fmd.event_app.theme_change()
     }

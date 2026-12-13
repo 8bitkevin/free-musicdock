@@ -20,11 +20,6 @@ dd
       li(v-for="theme in themeList" :key="theme.id" :aria-label="theme.name" :class="[$style.themeItem, {[$style.active]: themeId == theme.id}]" @click="toggleTheme(theme)" @contextmenu="handleEditTheme(theme)")
         ThemePreview(:scene="theme.scene" :image="theme.image")
         span(:class="$style.label") {{ theme.name }}
-      li(v-if="showAllTheme || themeId == 'auto'" :aria-label="$t('theme_auto_tip')" :class="[$style.themeItem, {[$style.active]: themeId == 'auto'}]" @click="handleSetThemeAuto" @contextmenu="isShowThemeSelectorModal = true")
-        div(:class="$style.autoPreview")
-          ThemePreview(:class="[$style.half, $style.light]" :scene="autoScene.light" :image="autoScene.lightImage")
-          ThemePreview(:class="[$style.half, $style.dark]" :scene="autoScene.dark" :image="autoScene.darkImage")
-        span(:class="$style.label") {{ $t('theme_auto') }}
       li(v-if="showAllTheme" :aria-label="$t('theme_add')" :class="[$style.themeItem, $style.add]" @click="handleEditTheme()")
         div(:class="$style.bg")
           div(:class="$style.bgContent")
@@ -110,14 +105,13 @@ dd
       id="setting_basic_playbar_progress_style_full" name="setting_basic_playbar_progress_style"
       need :model-value="appSetting['common.playBarProgressStyle']" value="full" :label="$t('setting__basic_playbar_progress_style_full')" @update:model-value="updateSetting({'common.playBarProgressStyle': $event})")
 
-ThemeSelectorModal(v-model="isShowThemeSelectorModal")
 ThemeEditModal(v-model="isShowThemeEditModal" :theme-id="editThemeId" @submit="handleRefreshTheme")
 play-timeout-modal(v-model="isShowPlayTimeoutModal")
 user-api-modal(v-model="isShowUserApiModal")
 </template>
 
 <script>
-import { computed, ref, watch, reactive, shallowReactive, onBeforeUnmount } from '@common/utils/vueTools'
+import { computed, ref, watch, shallowReactive, onBeforeUnmount } from '@common/utils/vueTools'
 import { windowSizeList, userApi, isFullscreen, themeId } from '@renderer/store'
 import { langList, useI18n } from '@root/lang'
 import { getSystemFonts } from '@renderer/utils/ipc'
@@ -128,18 +122,16 @@ import { dialog } from '@renderer/plugins/Dialog'
 
 import ThemePreview from '@renderer/components/glass/ThemePreview.vue'
 import { resolveScene } from '@renderer/core/ui/scene'
-import ThemeSelectorModal from './ThemeSelectorModal.vue'
 import ThemeEditModal from './ThemeEditModal/index.vue'
 import PlayTimeoutModal from './PlayTimeoutModal.vue'
 import UserApiModal from './UserApiModal.vue'
 import { appSetting, updateSetting } from '@renderer/store/setting'
-import { getThemes, applyTheme, findTheme, buildBgUrl } from '@renderer/store/utils'
+import { getThemes, applyTheme, buildBgUrl } from '@renderer/store/utils'
 
 export default {
   name: 'SettingBasic',
   components: {
     ThemePreview,
-    ThemeSelectorModal,
     ThemeEditModal,
     PlayTimeoutModal,
     UserApiModal,
@@ -160,23 +152,11 @@ export default {
       if (!allThemes.value.length) return []
       return showAllTheme.value
         ? allThemes.value
-        : themeId.value == 'auto'
-          ? []
-          : [allThemes.value.find(t => t.id == themeId.value) ?? allThemes.value[0]]
+        : [allThemes.value.find(t => t.id == themeId.value) ?? allThemes.value[0]]
     })
-    // "道法自然"：浅色/深色各取一套主题，预览沿对角线各占一半
-    const autoScene = reactive({ light: null, dark: null, lightImage: '', darkImage: '' })
     const themeImage = (theme, info) => theme.isCustom && theme.config.extInfo['--background-image'] != 'none'
       ? buildBgUrl(theme.config.extInfo['--background-image'], info.dataPath)
       : ''
-    const updateAutoTheme = (info) => {
-      const light = findTheme(info, appSetting['theme.lightId']) ?? info.themes.find(theme => theme.id == 'green')
-      const dark = findTheme(info, appSetting['theme.darkId']) ?? info.themes.find(theme => theme.id == 'black')
-      autoScene.light = light ? resolveScene(light) : null
-      autoScene.dark = dark ? resolveScene(dark) : null
-      autoScene.lightImage = light ? themeImage(light, info) : ''
-      autoScene.darkImage = dark ? themeImage(dark, info) : ''
-    }
 
     let dataPath = ''
     const init = () => {
@@ -197,7 +177,6 @@ export default {
             image: themeImage(t, info),
           }
         }))
-        updateAutoTheme(info)
       })
     }
     const editThemeId = ref('')
@@ -221,25 +200,10 @@ export default {
     const toggleTheme = (theme) => {
       if (themeId.value == theme.id) return
       themeId.value = theme.id
-      applyTheme(theme.id, appSetting['theme.lightId'], appSetting['theme.darkId'], dataPath)
+      applyTheme(theme.id, dataPath)
       updateSetting({ 'theme.id': theme.id })
     }
 
-    watch(() => [appSetting['theme.lightId'], appSetting['theme.darkId']], () => {
-      getThemes(updateAutoTheme)
-    })
-    const isShowThemeSelectorModal = ref(false)
-    const handleSetThemeAuto = () => {
-      if (themeId.value == 'auto') return
-      if (window.localStorage.getItem('theme-auto-tip') != 'true') {
-        window.localStorage.setItem('theme-auto-tip', 'true')
-        void dialog({
-          message: t('setting__basic_theme_auto_tip'),
-          confirmButtonText: t('ok'),
-        })
-      }
-      toggleTheme({ id: 'auto' })
-    }
     const isShowThemeEditModal = ref(false)
 
     const isShowPlayTimeoutModal = ref(false)
@@ -377,7 +341,6 @@ export default {
       appSetting,
       updateSetting,
       userThemes,
-      autoScene,
       showAllTheme,
       themeList,
       fonts,
@@ -385,9 +348,7 @@ export default {
       // currentStting,
       // themes,
       // themeClassName,
-      isShowThemeSelectorModal,
       isShowThemeEditModal,
-      handleSetThemeAuto,
       isShowPlayTimeoutModal,
       timeLabel,
       apiSources,
@@ -457,28 +418,6 @@ export default {
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-  }
-
-  .autoPreview {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 264 / 156;
-    overflow: hidden;
-    border-radius: 14px;
-    box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.16),
-      inset 0 1px 0 rgb(255 255 255 / 0.3),
-      0 1px 2px rgb(0 0 0 / 0.18),
-      0 8px 20px -8px rgb(0 0 0 / 0.4);
-  }
-
-  .half {
-    position: absolute;
-    inset: 0;
-    box-shadow: none;
-
-    &.light { clip-path: polygon(0 0, 100% 0, 0 100%); }
-    &.dark { clip-path: polygon(0 100%, 100% 0, 100% 100%); }
   }
 
   .add {

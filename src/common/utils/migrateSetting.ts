@@ -212,8 +212,7 @@ export default (input: LegacyAppSetting): Partial<FMD.AppSetting> => {
     setting['sync.port'] = setting.sync?.port
 
     setting['theme.id'] = oldThemeMap[setting.theme?.id as keyof typeof oldThemeMap]
-    setting['theme.lightId'] = oldThemeMap[setting.theme?.lightId as keyof typeof oldThemeMap]
-    setting['theme.darkId'] = oldThemeMap[setting.theme?.darkId as keyof typeof oldThemeMap]
+    // 亮/暗色主题对（theme.lightId/darkId）随「跟随系统」主题一起移除，旧键自然失效
 
     setting['odc.isAutoClearSearchInput'] = setting.odc?.isAutoClearSearchInput
     setting['odc.isAutoClearSearchList'] = setting.odc?.isAutoClearSearchList

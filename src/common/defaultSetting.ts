@@ -161,10 +161,8 @@ export const createDefaultSetting = ({ isMac, isWin, savePath }: DefaultSettingO
 
   'diagnostics.crashReport': false,
 
-  // 默认使用紫气东来；跟随系统时浅色用绿意盎然、深色用紫气东来
-  'theme.id': 'purple',
-  'theme.lightId': 'green',
-  'theme.darkId': 'purple',
+  // 默认使用晴空琉璃
+  'theme.id': 'glass',
 
   'odc.isAutoClearSearchInput': false,
   'odc.isAutoClearSearchList': false,
