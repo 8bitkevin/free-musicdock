@@ -8,27 +8,30 @@ transition(enter-active-class="animated slideInRight" leave-active-class="animat
     ControlBtnsRightHeader(v-else)
     div(:class="[$style.main, {[$style.showComment]: isShowPlayComment}]")
       div.left(:class="$style.left")
-        //- div(:class="$style.info")
         div(:class="$style.info")
-          img(v-if="musicInfo.pic" :class="$style.img" :src="musicInfo.pic")
-          div.description(:class="['scroll', $style.description]")
-            p {{ $t('player__music_name') }}{{ musicInfo.name }}
-            p {{ $t('player__music_singer') }}{{ musicInfo.singer }}
-            p(v-if="musicInfo.album") {{ $t('player__music_album') }}{{ musicInfo.album }}
-
+          div(:class="$style.coverBox")
+            div(ref="dom_disc" :class="$style.disc")
+              img(v-if="musicInfo.pic" :class="[$style.img, 'fmd-cover-anchor']" :src="musicInfo.pic")
       transition(enter-active-class="animated fadeIn" leave-active-class="animated fadeOut")
-        LyricPlayer(v-if="visibled")
+        div(v-if="visibled" :class="$style.rightWrap")
+          // 歌曲信息置于歌词区顶部（QQ 音乐式布局）
+          div(:class="$style.trackHeader")
+            p
+              | {{ musicInfo.name }}
+              span(v-if="musicInfo.singer" :class="$style.singer") - {{ musicInfo.singer }}
+          LyricPlayer
       music-comment(v-if="visibled" :class="$style.comment" :show="isShowPlayComment" :music-info="playMusicInfo.musicInfo" @close="hideComment")
     transition(enter-active-class="animated fadeIn" leave-active-class="animated fadeOut")
       play-bar(v-if="visibled")
     transition(enter-active-class="animated-slow fadeIn" leave-active-class="animated-slow fadeOut")
-      common-audio-visualizer(v-if="appSetting['player.audioVisualization'] && visibled")
+      common-audio-visualizer(v-if="appSetting['player.audioVisualization'] && visibled" anchor=".fmd-cover-anchor" mode="ring")
 </template>
 
 
 <script>
-import { ref, watch } from '@common/utils/vueTools'
+import { ref, watch, onBeforeUnmount } from '@common/utils/vueTools'
 import { isFullscreen } from '@renderer/store'
+import { isPlay } from '@renderer/store/player/state'
 import {
   isShowPlayerDetail,
   isShowPlayComment,
@@ -49,6 +52,10 @@ import { registerAutoHideMounse, unregisterAutoHideMounse } from './autoHideMoun
 import { appSetting } from '@renderer/store/setting'
 import { closeWindow, maxWindow, minWindow, setFullScreen } from '@renderer/utils/ipc'
 
+// 黑胶转速：9s 一圈（33⅓ RPM 视觉上太快，慢转更显质感）
+const SPIN_SPEED = 360 / 9
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
 export default {
   name: 'CorePlayDetail',
   components: {
@@ -63,6 +70,34 @@ export default {
     const visibled = ref(isShowPlayerDetail.value)
 
     let clickTime = 0
+
+    // 唱片旋转器：播放匀速转动，暂停惯性滑停（速度指数衰减而非瞬间冻结）
+    const dom_disc = ref(null)
+    let spinRaf = 0
+    let spinLast = 0
+    let spinAngle = 0
+    let spinSpeed = 0
+    const spinTick = (now) => {
+      const dt = Math.min(64, spinLast ? now - spinLast : 16)
+      spinLast = now
+      const target = isPlay.value && !reducedMotion.matches ? SPIN_SPEED : 0
+      // 起转快（0.6s 内到位），滑停慢（约 1.4s 指数衰减）
+      const ease = target > spinSpeed ? Math.min(1, dt / 600) : Math.min(1, dt / 1400)
+      spinSpeed += (target - spinSpeed) * ease
+      if (spinSpeed < 0.4 && target === 0) spinSpeed = 0
+      spinAngle = (spinAngle + (spinSpeed * dt) / 1000) % 360
+      if (dom_disc.value) dom_disc.value.style.transform = `rotate(${spinAngle}deg)`
+      if (spinSpeed > 0 || isPlay.value) {
+        spinRaf = window.requestAnimationFrame(spinTick)
+      } else {
+        spinRaf = 0
+        spinLast = 0
+      }
+    }
+    const kickSpin = () => {
+      if (!spinRaf) spinRaf = window.requestAnimationFrame(spinTick)
+    }
+    watch(isPlay, kickSpin)
 
     const hide = () => {
       setShowPlayerDetail(false)
@@ -98,6 +133,14 @@ export default {
       (isFullscreen ? registerAutoHideMounse : unregisterAutoHideMounse)()
     })
 
+    // 详情页打开时若正在播放，直接起转
+    kickSpin()
+    onBeforeUnmount(() => {
+      if (spinRaf) {
+        window.cancelAnimationFrame(spinRaf)
+        spinRaf = 0
+      }
+    })
 
     return {
       appSetting,
@@ -105,6 +148,7 @@ export default {
       isShowPlayerDetail,
       isShowPlayComment,
       musicInfo,
+      dom_disc,
       hide,
       handleContextMenu,
       hideComment,
@@ -224,20 +268,18 @@ export default {
     :global {
       .left {
         flex-basis: 18%;
-        .description p {
-          font-size: 12px;
-        }
       }
-      .right {
-        flex-basis: 30%;
-        .lyricSelectContent {
-          font-size: 14px;
-        }
+      .lyricSelectContent {
+        font-size: 14px;
       }
       .comment {
         opacity: 1;
         transform: scaleX(1);
       }
+    }
+    // 评论面板打开时右栏让位（原来是 LyricPlayer 根的 .right，现由包装层承担）
+    .rightWrap {
+      flex-basis: 30%;
     }
   }
 }
@@ -259,39 +301,64 @@ export default {
   display: flex;
   flex-flow: column nowrap;
   justify-content: flex-start;
+  // 显式占满左栏：信息行移到歌词区后，封面不再有内容撑宽，避免百分比宽度循环塌缩
+  width: 100%;
   max-width: min(380px, 100%);
   min-height: 0;
 }
-.img {
-  max-width: 100%;
-  max-height: 80%;
-  min-width: 100%;
-  border: 1px solid var(--fmd-edge);
-  border-radius: 28px;
-  box-shadow:
-    0 28px 70px var(--fmd-shadow),
-    inset 0 1px 0 rgb(255 255 255 / 0.28);
-  opacity: 1;
-}
-.description {
+// 圆形封面：唱片式旋转（旋转器驱动匀速转动、暂停惯性滑停），声浪光环锚定其外沿
+.coverBox {
+  position: relative;
   width: 100%;
-  margin-top: 18px;
-  padding-bottom: 12px;
-  min-height: 0;
-  p {
-    line-height: 1.6;
-    font-size: 13px;
-    color: var(--fmd-muted);
-    overflow-wrap: break-word;
-    text-align: center;
+  max-width: 320px;
+  aspect-ratio: 1;
+}
+.disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  will-change: transform;
+}
+.img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.14),
+    0 22px 50px var(--fmd-shadow),
+    0 0 46px rgb(0 0 0 / 0.4);
+}
+// 右栏：顶部歌曲信息行（QQ 音乐式）+ 歌词滚动区
+.rightWrap {
+  flex: 0 0 60%;
+  min-width: 0;
+  display: flex;
+  flex-flow: column nowrap;
+  transition: flex-basis @transition-normal;
+  :global {
+    .right {
+      flex: auto;
+      min-height: 0;
+    }
   }
-  // 第一行是歌名：当成标题来排
-  p:first-child {
-    font-size: 18px;
+}
+.trackHeader {
+  flex: none;
+  padding: 16px 24px 0;
+  text-align: center;
+  p {
+    font-size: 17px;
     font-weight: 650;
-    line-height: 1.35;
     letter-spacing: -0.01em;
     color: var(--fmd-foreground);
+    overflow-wrap: break-word;
+  }
+  .singer {
+    margin-left: 10px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--fmd-muted);
   }
 }
 

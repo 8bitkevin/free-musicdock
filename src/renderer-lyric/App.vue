@@ -9,7 +9,7 @@
       <layout-lyric-vertical v-if="setting['desktopLyric.direction'] == 'vertical'" class="lyric-view" />
       <layout-lyric-horizontal v-else class="lyric-view" />
       <transition enter-active-class="animated-fast fadeIn" leave-active-class="animated-fast fadeOut">
-        <common-audio-visualizer v-if="setting['desktopLyric.audioVisualization']" />
+        <common-audio-visualizer v-if="setting['desktopLyric.audioVisualization']" :zone="{ x0: 0.06, x1: 0.94, cy: 0.82, span: 0.14 }" />
       </transition>
     </div>
     <template v-if="isShowResize">
