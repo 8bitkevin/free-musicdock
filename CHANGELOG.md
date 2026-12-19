@@ -1,5 +1,11 @@
 # Free MusicDock Changelog
 
+## [0.4.1](https://github.com/8bitkevin/free-musicdock/compare/v0.4.0...v0.4.1) - 2026-12-19
+
+### 修复
+
+- 设置页「软件更新」中的代码版本与提交日期在 CI 构建包中显示为空
+
 ## [0.4.0](https://github.com/8bitkevin/free-musicdock/compare/v0.3.0...v0.4.0) - 2026-12-19
 
 ### 新增
